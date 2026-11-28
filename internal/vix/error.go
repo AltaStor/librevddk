@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package vix
@@ -80,7 +81,7 @@ func errnoCode(e syscall.Errno) Code {
 	case syscall.EINVAL:
 		return EInvalidArg
 	case syscall.ENOSPC:
-		return 8 // VIX_E_DISK_FULL
+		return EDiskFull
 	case syscall.ECONNREFUSED:
 		return EHostConnRefused
 	case syscall.ECONNRESET, syscall.EPIPE:

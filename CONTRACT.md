@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.11.27  
+**LibreVDDK Document version:** 26.11.28.1  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -216,6 +216,17 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   carries `read-disk.c` and the runtime kit's `lib64` link; the runtime
   kit's sources are in `runtime/` and `tools/runtime.sh` (§127.1, §127.2,
   §127.4, §129, D-A006).
+- LibreVDDK 26.11.28 — The fixes of the write path's review
+  (SECURITY-REVIEW-26.11.27):
+  - a disk shared for multi-writer access is never written (§37, D-A001);
+  - an `ERROR` frame restarts the wait for a write's reply, but never past
+    one reply timeout for each piece of the request (§131, D-A002);
+  - a HotAdd device is re-verified on the open descriptor by its SCSI
+    address as well (§126.5).
+- LibreVDDK 26.11.28.1 — `WriteAsync` over NBDSSL and NBD returns after
+  its checks and calls back from a library thread, and several write
+  requests are in flight, up to `OpenVDDK.nbd.write.inFlight` (§131,
+  D-A008).
 
 ---
 
@@ -1453,8 +1464,9 @@ For the exception, the definitions this section requires are:
   `VIX_E_FILE_ACCESS_ERROR` (13) over every transport;
 - **transport restrictions:** HotAdd through vCenter (§126.13, D-A003),
   NBDSSL and NBD (§131, D-A002); dependent flat, sparse and SE sparse disks
-  only, never an independent disk, a raw device mapping or an encrypted
-  disk; never a move from NBDSSL to NBD;
+  only, never an independent disk, a raw device mapping, an encrypted disk
+  or a disk shared for multi-writer access (its backing's sharing mode
+  `sharingMultiWriter`); never a move from NBDSSL to NBD;
 - **alignment, ordering, durability and flush, error handling, partial
   failure handling:** as §126.13 and §131 state them for each transport.
 
@@ -3486,11 +3498,12 @@ revision (§117).
 | D-0054 | 2026-11-14 | The reference's three internal exports counted, not named, in the public tree (manifest and public ELF facts carry the count; full records private); symbol version labels kept, because programs linked against the library print a loader warning per label at every start without them | §8, §9, §50 |
 | D-0055 | 2026-11-22 | The kit is the runtime kit: archive `openvddk-runtime-<version>-<commit>.tar.gz` (named `openvddk-evalkit-…` until 0.7.4, a name that read like a trial version), the same bytes also as `openvddk-runtime.tar.gz` for a fixed "latest" link, `make runtime` with `make evalkit` kept as the old name; the kit carries a `lib64` link to `lib`, the layout nbdkit's VDDK plugin expects under `libdir` | §127 |
 | D-A001 | 2026-11-12 | Writes off by default and switched on outside the program, per transport family (`OpenVDDK.hotadd.write`, `OpenVDDK.nbd.write` in InitEx's file, or `OPENVIX_HOTADD_WRITE`, `OPENVIX_NBD_WRITE`); only the current top file of a powered-off VM's dependent disk, no snapshot named, checked before any transport; WriteMetadata, Shrink and Defragment stay unsupported; VMware VDDK 9.1 is the reference for writes (amends D-0007, D-0027, D-0046) | §15, §37, §38, §49 |
-| D-A002 | 2026-11-12 | Writes over NBDSSL and NBD: the write ticket (`NfcRandomAccessOpenDisk`), one NFC session without read-ahead, a new content ID before the first write, one request of up to 4 MiB in flight, never a move from NBDSSL to NBD; only a successful Flush means stored; after a failed write or flush, Flush and Close return that error (amends D-0039 for writes) | §18, §19, §21, §37, §38, §131 |
+| D-A002 | 2026-11-12 | Writes over NBDSSL and NBD: the write ticket (`NfcRandomAccessOpenDisk`), one NFC session without read-ahead, a new content ID before the first write, one request of up to 4 MiB in flight (amended by D-A008), never a move from NBDSSL to NBD; only a successful Flush means stored; after a failed write or flush, Flush and Close return that error (amends D-0039 for writes) | §18, §19, §21, §37, §38, §131 |
 | D-A003 | 2026-11-12 | Writes over HotAdd: attached `independent_persistent`, known by the journal (`disk_mode`, `writable`), identified by disk ID only, the LVM check always enforced, 512-byte blocks, `pwrite` and `fdatasync`, Close flushes and still detaches, moves on only when HotAdd cannot run here (amends D-0014 for writes) | §37, §38, §57, §126 |
 | D-A004 | 2026-11-06 | Before a HotAdd write of a disk that can grow, the room it may need is compared with its datastore's free space (`OpenVDDK.hotadd.write.spaceCheck`: refuse, warn or off); a shortfall moves the open on to NBDSSL or NBD, or answers 8; `openvddk-admin journal` names a writer stuck in I/O | §37, §38, §126.13 |
 | D-A005 | 2026-11-25 | Log lines without the prefix `OpenVDDK: VixDiskLib: `: a line of an API call starts with the call's name, any other line with its text; the first log line names the implementation (amends D-0007, D-0021) | §86 |
 | D-A006 | 2026-11-27 | The runtime kit holds what a program needs to run with the library: the library and its links, `lib64`, `openvddk-admin`, the user guide and the licence files, without the headers and the example; its gate checks the SONAME, the exports and the links instead of building the example; the developer kit carries `read-disk.c` and the `lib64` link; the source folder `evalkit/` and the script `tools/evalkit.sh` are renamed `runtime/` and `tools/runtime.sh`, `make evalkit` stays as the old name (amends D-0041, D-0055) | §127, §129 |
+| D-A008 | 2026-11-28 | `WriteAsync` over NBDSSL and NBD returns after its checks, before anything is sent, and calls back from a library thread, as the reference does; a library thread sends the accepted writes in call order, and requests of several calls are in flight together, up to `OpenVDDK.nbd.write.inFlight` (default 16); reads, Flush and Close wait for every write accepted before them; Flush and Close return the host's refusal over the session error that follows it; HotAdd unchanged (amends D-A002) | §131 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks | §35, §50, §98, §109, §122 |
@@ -3714,7 +3727,8 @@ this library can add a second new disk meanwhile. A guest device without
 an ID is known by its name and size; it is released in the guest only by
 the process that verified it, and recovery of another process's record
 leaves it to the detach. The device is
-opened read-only, re-verified on the open descriptor and set read-only
+opened read-only, re-verified on the open descriptor (its device numbers,
+and through them its WWID, its SCSI address and its size) and set read-only
 (`BLKROSET`). It is opened with `O_DIRECT` when the consumer opens with
 `VIXDISKLIB_FLAG_OPEN_UNBUFFERED`; unaligned requests then go through a
 bounce buffer.
@@ -4128,8 +4142,8 @@ figures.
 # 131. NBDSSL and NBD Writes
 
 How a disk opened for writing (§37) is written over NBDSSL and NBD
-(D-A002). The evidence is in NET-A001, NET-A002, NET-A003, HOTADD-A001,
-NBD-A001 and NBD-A002.
+(D-A002, D-A008). The evidence is in NET-A001, NET-A002, NET-A003,
+HOTADD-A001, NBD-A001, NBD-A002 and NBD-A004.
 
 - **Switch and scope:** `OpenVDDK.nbd.write` or `OPENVIX_NBD_WRITE` (§37,
   D-A001); the scope checked in Open before any transport is tried. Through
@@ -4151,15 +4165,25 @@ NBD-A001 and NBD-A002.
   open that writes nothing leaves it unchanged. A failure fails the write
   before any data is sent.
 - **Writes:** one request of up to 4 MiB per call, or several in order,
-  sent in pieces of at most 64 KiB. One request is in flight per handle;
-  reads on the handle, `ReadAsync` included, wait for it, and a write waits
-  for the read in flight. The reply must name the request's offset and
+  sent in pieces of at most 64 KiB; the pieces of one request never mix
+  with another's. Requests of several calls are in flight together, up to
+  `OpenVDDK.nbd.write.inFlight` (1 to 64, default 16; D-A008), and the host
+  may complete them in any order; overlapping writes in flight together
+  land in an undefined order. Reads on the handle, `ReadAsync` included,
+  `Flush` and Close wait for every write accepted before them, and no write
+  is accepted while they run. The reply must name the request's offset and
   length. A call that reaches past the capacity answers
   `VIX_E_DISK_OUTOFRANGE` (16007) before anything is sent, its part inside
-  the disk included, as the reference does. `WriteAsync` completes on the
-  calling thread and calls back before it returns `VIX_ASYNC`; the
-  reference calls back on a thread of its own (NET-A002), a known
-  difference.
+  the disk included, as the reference does. `WriteAsync` returns
+  `VIX_ASYNC` once the write is checked and accepted, before anything is
+  sent, as the reference returns (NBD-A005); a library thread sends the
+  accepted writes in the order of the calls, and the callback runs on a
+  library thread when the write's replies have come, as the reference
+  calls back (NET-A002). The consumer's buffer is used until then. A
+  refusal before anything is sent goes to the callback before `WriteAsync`
+  returns. Callbacks run on library threads, not on one thread per handle
+  as in the reference, and `Wait` returns when every callback of the
+  handle has returned.
 - **Durability (§38):** a write reply does not mean the data is stored: on
   a datastore that filled, the host lost part of a request it had
   acknowledged and reported it only later (NET-A002). Only a successful
@@ -4169,12 +4193,16 @@ NBD-A001 and NBD-A002.
   returns the error.
 - **Errors:** a request has failed when any `ERROR` frame came for it,
   whatever its reply says. Error frames are bounded in number per request
-  and in text length.
+  (1024) and in text length. Each restarts the wait for the reply, but
+  never past the request's deadline: one reply timeout for each of its
+  pieces, at least one, from when it was sent (SECURITY-REVIEW-26.11.27,
+  finding 2). Each call answers the result of its own requests.
   - A refused open answers 13, as reads do (D-0032).
   - A write or flush that runs out of space answers `VIX_E_DISK_FULL` (8),
     as the reference does; another refusal `VIX_E_FILE_ERROR` (7).
-  - After a failed write request the host ends the session. Every later
-    `Write` answers 14009, a `Read` answers 1 (as a read of a read-only
+  - After a failed write request the host ends the session. Requests still
+    in flight with it answer 14009, and so does every later
+    `Write`, a `Read` answers 1 (as a read of a read-only
     open does when the host ends its session, NBD-0033), and `Flush` and
     `Close` answer the first error.
   - After a failed flush the session goes on: later writes are sent, and

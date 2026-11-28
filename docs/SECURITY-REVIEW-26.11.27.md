@@ -1,7 +1,8 @@
 # Security review — LibreVDDK 26.11.27 (the write path), 2026-11-27
 
 In short: no high or medium finding in the write path; two low ones, neither of which needs a fix before 26.11.27 is
-used, each with a fix proposed for the next version and its limit stated in SECURITY.md.
+used, each with a fix proposed for the next version and its limit stated in SECURITY.md. Both are fixed in 26.11.28,
+with the SCSI address of the third note (see "After the review").
 
 A review of what LibreVDDK adds to OpenVDDK 0.7.5 (`d99edfb`) up to LibreVDDK 26.11.27 (the tag `v26.11.27`), against
 CONTRACT.md §54, §55, §57 and §58 and SECURITY.md, done by reading the code, running the unit tests and the race
@@ -16,8 +17,8 @@ This review changed nothing.
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| 1 | low | **The write scope does not look at a disk's sharing mode.** The scope of D-A001 refuses a snapshot, a running VM, a raw device mapping, an encrypted or independent disk and any file below the top of the chain, but the disk's details carry no sharing mode, so a dependent flat disk set to multi-writer passes. Such a disk of a powered-off VM can be attached to another VM that is running; a write would then change a disk in use. ESXi's file locks are expected to refuse the write open and the attachment, as they refuse a locked file (NET-A001), but this was not observed for a multi-writer disk. Shown by a test: the scope accepts a disk with the details such a disk gets. | **open**, proposed for the next version: read the backing's sharing mode and refuse `sharingMultiWriter` in the write scope, before any transport is tried. Stated in SECURITY.md. |
-| 2 | low | **A host can hold one write for up to 1024 reply timeouts.** Every ERROR frame for a write request restarts the wait for its reply, and a request may get up to 1024 of them before the session is ended. A host that sends one just before each timeout holds the call for 1024 times `vixDiskLib.nfc.ReadTimeoutMs`, about 17 hours at the default 60 s, where a silent host holds it for one timeout. Shown by a test: 30 frames, each 40 ms after the last, held one write for 21 reply timeouts of 60 ms. | **open**, proposed for the next version: give the whole request a deadline, for example one reply timeout per piece of the request, or end the session once a request has had more ERROR frames than it has pieces. Stated in SECURITY.md. |
+| 1 | low | **The write scope does not look at a disk's sharing mode.** The scope of D-A001 refuses a snapshot, a running VM, a raw device mapping, an encrypted or independent disk and any file below the top of the chain, but the disk's details carry no sharing mode, so a dependent flat disk set to multi-writer passes. Such a disk of a powered-off VM can be attached to another VM that is running; a write would then change a disk in use. ESXi's file locks are expected to refuse the write open and the attachment, as they refuse a locked file (NET-A001), but this was not observed for a multi-writer disk. Shown by a test: the scope accepts a disk with the details such a disk gets. | **fixed** in 26.11.28: the disk's details carry the backing's sharing mode, and the write scope refuses `sharingMultiWriter` before any transport is tried; the HotAdd attachment repeats the rule. Was open, proposed for the next version. |
+| 2 | low | **A host can hold one write for up to 1024 reply timeouts.** Every ERROR frame for a write request restarts the wait for its reply, and a request may get up to 1024 of them before the session is ended. A host that sends one just before each timeout holds the call for 1024 times `vixDiskLib.nfc.ReadTimeoutMs`, about 17 hours at the default 60 s, where a silent host holds it for one timeout. Shown by a test: 30 frames, each 40 ms after the last, held one write for 21 reply timeouts of 60 ms. | **fixed** in 26.11.28: every request of a write open has a deadline of one reply timeout for each of its pieces, at least one, from when it was sent; an ERROR frame restarts the wait but never past it. The same 30 frames now end that write after one reply timeout; a 4 MiB write is held for at most 64. Was open, proposed for the next version. |
 
 ## Notes (no change needed now)
 
@@ -94,9 +95,26 @@ This review changed nothing.
   parts they share with the write path, `FuzzEngine` 12 million and `FuzzJournalRecord` 3.3 million in 10 minutes
   each; no failure.
 
+## After the review (26.11.28)
+
+- Finding 1: `sharingMultiWriter` is read from the backing of a flat disk and of a raw device mapping and refused by
+  the write scope (D-A001 point 1, CONTRACT.md §37). A test shows the scope refusing the details such a disk gets.
+- Finding 2: the deadline is kept per request, so with several writes in flight the wait for the next frame is
+  held to the earliest deadline of the requests pending. The session then fails with a timeout that names the
+  deadline (CONTRACT.md §131). A test with a frame every 70 ms and a reply timeout of 100 ms ends a one-piece write
+  after one reply timeout and a three-piece write after three; without the deadline it was held until the test's
+  host gave up after 20 s.
+- Third note: the open file's device numbers must now lead to the SCSI address the disk was verified at, as well
+  as to its WWID and size, for reads and writes alike (CONTRACT.md §126.5).
+- The sixth note stands: each piece of a read reply still restarts the wait, without a deadline for the whole
+  request.
+- The same version makes `WriteAsync` over NBDSSL and NBD asynchronous, with several write requests in flight
+  (D-A008). The library therefore uses a `WriteAsync` buffer until its callback, where this review found it never
+  used after the call returned. It was not part of this review.
+
 ## Not covered
 
 - ESXi's behaviour for the cases of finding 1 (a multi-writer disk shared with a running VM) and for a VM powered on
-  during a write: not tested in the lab.
+  during a write: not tested in the lab. Since 26.11.28 the library refuses the multi-writer disk itself.
 - The minimal vCenter privileges for writes.
 - Writes on vSphere other than 8.0.3, and on datastores other than VMFS.

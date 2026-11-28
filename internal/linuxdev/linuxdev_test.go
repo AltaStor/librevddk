@@ -261,6 +261,33 @@ func TestOpenWritableNeedsDiskIDAnd512ByteBlocks(t *testing.T) {
 	}
 }
 
+// The open file's device numbers must still lead to the disk as it was found: its WWID and its SCSI address. A
+// disk with the same WWID at another address, as a duplicated UUID gives, is refused.
+func TestSameDisk(t *testing.T) {
+	h := fakeSys(t)
+	must(t, os.MkdirAll(filepath.Join(h.Sys, "dev", "block"), 0o755))
+	must(t, os.Symlink(filepath.Join(h.Sys, "block", "sdb"), filepath.Join(h.Sys, "dev", "block", "8:16")))
+	disks, err := h.SCSIDisks()
+	if err != nil || len(disks) != 1 {
+		t.Fatalf("disks = %+v, %v", disks, err)
+	}
+	d, wwid := disks[0], disks[0].WWID
+	if err := h.sameDisk(d, 8, 16, wwid); err != nil {
+		t.Fatalf("the disk as found is refused: %v", err)
+	}
+	if err := h.sameDisk(d, 8, 16, "naa.6000c2900000000000000000000000ff"); !errors.Is(err, ErrIdentity) {
+		t.Fatalf("another WWID is accepted: %v", err)
+	}
+	moved := d
+	moved.HCTL.Target = 2
+	if err := h.sameDisk(moved, 8, 16, wwid); !errors.Is(err, ErrIdentity) || !strings.Contains(err.Error(), "SCSI address 0:0:1:0") {
+		t.Fatalf("a disk with the same WWID at another SCSI address is accepted: %v", err)
+	}
+	if err := h.sameDisk(d, 8, 32, wwid); !errors.Is(err, ErrIdentity) {
+		t.Fatalf("device numbers without a disk are accepted: %v", err)
+	}
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {

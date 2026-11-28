@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package vsphere
@@ -85,6 +86,26 @@ func TestIndependentBackings(t *testing.T) {
 		d, ok := diskBacking(&types.VirtualDisk{VirtualDevice: types.VirtualDevice{Backing: b}})
 		if !ok || !d.Independent {
 			t.Errorf("%T: %+v", b, d)
+		}
+	}
+}
+
+// A flat disk or a raw device mapping shared for multi-writer access is marked as such, so the write scope can
+// refuse it; the default sharing mode, and no sharing mode at all, is not (SECURITY-REVIEW-26.11.27, finding 1).
+func TestMultiWriterBackings(t *testing.T) {
+	for _, c := range []struct {
+		sharing string
+		want    bool
+	}{{"sharingMultiWriter", true}, {"sharingNone", false}, {"", false}} {
+		flat := &types.VirtualDiskFlatVer2BackingInfo{DiskMode: "persistent", Sharing: c.sharing}
+		flat.FileName = "[ds] vm/vm.vmdk"
+		rdm := &types.VirtualDiskRawDiskMappingVer1BackingInfo{CompatibilityMode: "virtualMode", DiskMode: "persistent", Sharing: c.sharing}
+		rdm.FileName = "[ds] vm/vm_1.vmdk"
+		for _, b := range []types.BaseVirtualDeviceBackingInfo{flat, rdm} {
+			d, ok := diskBacking(&types.VirtualDisk{VirtualDevice: types.VirtualDevice{Backing: b}})
+			if !ok || d.MultiWriter != c.want {
+				t.Errorf("%T with sharing %q: multi-writer %v, want %v", b, c.sharing, d.MultiWriter, c.want)
+			}
 		}
 	}
 }

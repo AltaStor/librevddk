@@ -35,8 +35,9 @@ type Device struct {
 var ErrIdentity = errors.New("device identity verification failed")
 
 // OpenVerified opens /dev/<d.Name> read-only and proves, on the open file
-// descriptor, that it is the expected disk: same major:minor, same WWID read
-// through /sys/dev/block, same capacity. With direct set, O_DIRECT is used.
+// descriptor, that it is the expected disk: same major:minor, same WWID and
+// SCSI address read through /sys/dev/block, same capacity. With direct set,
+// O_DIRECT is used.
 // The kernel read-only flag is set on the device as an extra guard; failure
 // to set it is not fatal.
 // An empty wantWWID means the device is expected to carry no ID at all.
@@ -94,9 +95,8 @@ func (dev *Device) verify(h Host, d Disk, wantBytes int64) error {
 	if maj != d.Major || min != d.Minor {
 		return fmt.Errorf("%w: %s is %d:%d, sysfs said %d:%d", ErrIdentity, dev.path, maj, min, d.Major, d.Minor)
 	}
-	wwid := readTrim(filepath.Join(h.Sys, "dev", "block", fmt.Sprintf("%d:%d", maj, min), "device", "wwid"))
-	if lower(wwid) != dev.wwid {
-		return fmt.Errorf("%w: %d:%d has WWID %q", ErrIdentity, maj, min, wwid)
+	if err := h.sameDisk(d, maj, min, dev.wwid); err != nil {
+		return err
 	}
 	var size uint64
 	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, dev.f.Fd(), unix.BLKGETSIZE64, uintptr(unsafe.Pointer(&size))); errno != 0 {
@@ -106,6 +106,29 @@ func (dev *Device) verify(h Host, d Disk, wantBytes int64) error {
 		return fmt.Errorf("%w: %s is %d bytes, want %d", ErrIdentity, dev.path, size, wantBytes)
 	}
 	dev.size = int64(size)
+	return nil
+}
+
+// sameDisk proves through /sys/dev/block that the device numbers of the open file are still the disk d was found
+// as: the expected WWID, and the SCSI address d was found at. A device that vanished after it was verified may have
+// left its name and numbers to another disk, which shares its WWID only when UUIDs are duplicated
+// (disk.AllowDupUUID); its address then still tells it apart.
+func (h Host) sameDisk(d Disk, maj, min uint32, wantWWID string) error {
+	dir := filepath.Join(h.Sys, "dev", "block", fmt.Sprintf("%d:%d", maj, min), "device")
+	if wwid := readTrim(filepath.Join(dir, "wwid")); lower(wwid) != wantWWID {
+		return fmt.Errorf("%w: %d:%d has WWID %q", ErrIdentity, maj, min, wwid)
+	}
+	target, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return fmt.Errorf("%w: %d:%d has no SCSI device: %v", ErrIdentity, maj, min, err)
+	}
+	a, err := ParseHCTL(filepath.Base(target))
+	if err != nil {
+		return fmt.Errorf("%w: %d:%d: %v", ErrIdentity, maj, min, err)
+	}
+	if a != d.HCTL {
+		return fmt.Errorf("%w: %d:%d is at SCSI address %s, %s was found at %s", ErrIdentity, maj, min, a, d.Name, d.HCTL)
+	}
 	return nil
 }
 

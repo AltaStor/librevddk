@@ -61,6 +61,8 @@ func writeRules(src SourceDisk) error {
 		return fmt.Errorf("%w: a disk is written only while its virtual machine is powered off", ErrUnsupported)
 	case src.RDM:
 		return fmt.Errorf("%w: a raw device mapping is never written", ErrUnsupported)
+	case src.MultiWriter:
+		return fmt.Errorf("%w: a disk shared for multi-writer access is never written", ErrUnsupported)
 	}
 	return nil
 }

@@ -615,9 +615,10 @@ VixDiskLib_WriteAsync(VixDiskLibHandle diskHandle,
                       const uint8_t *writeBuffer,
                       VixDiskLibCompletionCB callback, void *cbData)
 {
-   /* The write completes on the calling thread and the callback gets its result before this returns VIX_ASYNC; a
-    * read-only handle's refusal goes to the callback (A15). An invalid handle and mixed I/O modes fail at once,
-    * without a callback. */
+   /* VIX_ASYNC: over NBDSSL and NBD the callback runs on a library thread once the host has answered, and the
+    * buffer is used until then; over HotAdd the write is made on the calling thread and the callback runs before
+    * this returns. A read-only handle's refusal goes to the callback (A15). An invalid handle and mixed I/O modes
+    * fail at once, without a callback. */
    return ovx_go_write_async((uintptr_t)diskHandle, startSector, numSectors, (uint8_t *)writeBuffer,
                              (void *)callback, cbData);
 }
@@ -626,7 +627,7 @@ OVX_API VixError
 VixDiskLib_Wait(VixDiskLibHandle diskHandle)
 {
    /* Over HotAdd nothing is ever pending; over NBD and NBDSSL this returns
-    * when every ReadAsync of the disk has called its callback. */
+    * when every ReadAsync and WriteAsync of the disk has called its callback. */
    VixError rc = ovx_go_disk_op((char *)"Wait", (uintptr_t)diskHandle, 0);
    if (rc != VIX_OK) {
       return rc;

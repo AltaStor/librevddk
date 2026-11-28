@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -91,6 +92,11 @@ func TestPublicNamePrefix(t *testing.T) {
 	e := Parse([]byte("OpenVix.nbd.inFlight = 32\nOpenVDDK.nbd.readAheadKB = 4096\nOpenVix.nbd.readAheadDepth = 4\nOpenVix.nbd.sessions = 4\n"))
 	if v, _ := e.Get("OpenVix.nbd.inFlight"); v != "32" || len(e.Warnings) != 0 {
 		t.Fatalf("NBD keys: value %q, warnings %q", v, e.Warnings)
+	}
+	// So are the switches and settings of writes (D-A001, D-A004, D-A008).
+	w := Parse([]byte("OpenVDDK.nbd.write = true\nOpenVDDK.nbd.write.inFlight = 4\nOpenVDDK.hotadd.write = true\nOpenVDDK.hotadd.write.spaceCheck = warn\n"))
+	if v, _ := w.Get("OpenVix.nbd.write.inFlight"); v != "4" || len(w.Warnings) != 0 {
+		t.Fatalf("write keys: value %q, warnings %q", v, w.Warnings)
 	}
 }
 

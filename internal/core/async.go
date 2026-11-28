@@ -15,7 +15,7 @@ import (
 	"github.com/openvddk/openvddk/internal/vix"
 )
 
-// inflight counts a disk's asynchronous reads that have not completed.
+// inflight counts a disk's asynchronous reads and writes whose callback has not returned.
 type inflight struct {
 	mu   sync.Mutex
 	cond *sync.Cond
@@ -37,7 +37,7 @@ func (f *inflight) done() {
 	f.mu.Unlock()
 }
 
-// wait returns when no read is in flight.
+// wait returns when no read or write is in flight.
 func (f *inflight) wait() {
 	f.mu.Lock()
 	if f.cond == nil {
@@ -138,8 +138,8 @@ func (d *Disk) finishAsync(start, count uint64, t time.Time, err error, done fun
 	done(nil)
 }
 
-// Wait implements VixDiskLib_Wait: it returns when no asynchronous read of
-// the disk is in flight.
+// Wait implements VixDiskLib_Wait: it returns when no asynchronous read or
+// write of the disk is in flight, every callback included.
 func Wait(h uint64) error {
 	d, ok := disks.Get(h)
 	if !ok {

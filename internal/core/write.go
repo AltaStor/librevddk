@@ -69,9 +69,10 @@ func writeModes(ms []transport.Mode) ([]transport.Mode, error) {
 }
 
 // writeScope applies the rules of D-A001 to an open for writing, before any transport is tried: no snapshot named,
-// the VM powered off, the disk's current top file, a dependent flat, sparse or SE sparse disk that is not encrypted.
-// Writing a snapshot point, a running VM's disk or a file below the top of the chain corrupts the chain or the VM
-// (HOTADD-A001).
+// the VM powered off, the disk's current top file, a dependent flat, sparse or SE sparse disk that is not encrypted
+// and not shared for multi-writer access. Writing a snapshot point, a running VM's disk or a file below the top of
+// the chain corrupts the chain or the VM (HOTADD-A001). A multi-writer disk of a powered-off VM may be in use by
+// another VM that is running (SECURITY-REVIEW-26.11.27, finding 1).
 func writeScope(det vsphere.DiskDetails, path string) error {
 	switch {
 	case det.Snapshot != "":
@@ -84,6 +85,8 @@ func writeScope(det vsphere.DiskDetails, path string) error {
 		return fmt.Errorf("an encrypted disk is never written")
 	case det.Independent:
 		return fmt.Errorf("an independent disk is never written")
+	case det.MultiWriter:
+		return fmt.Errorf("a disk shared for multi-writer access is never written: another virtual machine may be using it")
 	case det.BackingKind != "flat" && det.BackingKind != "sparse" && det.BackingKind != "sesparse":
 		return fmt.Errorf("a disk with %q backing is never written", det.BackingKind)
 	case !det.Top:
@@ -181,55 +184,112 @@ func IsWritable(h uint64) bool {
 	return ok && !d.readOnly
 }
 
-// Write implements VixDiskLib_Write and, with async set, the write of VixDiskLib_WriteAsync, which completes on the
-// calling thread: as the reference completes it over HotAdd (HOTADD-A001), and on purpose over NBDSSL and NBD, where
-// the reference calls back on a thread of its own (NET-A002). The checks run
-// in the reference's order: the handle, the I/O mode of the handle's earlier writes, read-only, then the arguments. A
-// write past the end is refused before anything is sent, its part inside the disk included (NET-A002).
-func Write(h uint64, start, count uint64, buf unsafe.Pointer, async bool) error {
+// Write implements VixDiskLib_Write. The checks run in the reference's order: the handle, the I/O mode of the
+// handle's earlier writes, read-only, then the arguments. A write past the end is refused before anything is sent,
+// its part inside the disk included (NET-A002).
+func Write(h uint64, start, count uint64, buf unsafe.Pointer) error {
 	d, err := getDisk(h, "Write")
 	if err != nil {
 		return err
 	}
-	if WriteModeMixed(h, async) {
+	if WriteModeMixed(h, false) {
 		return vix.New(vix.EAsyncMixedMode, "Write", nil)
 	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
+	if err := d.writeArgs("Write", start, count, buf); err != nil || count == 0 {
+		return err
+	}
+	p, t := unsafe.Slice((*byte)(buf), count*512), time.Now()
+	if d.att != nil {
+		return d.writeHotAdd("Write", p, start, count, t)
+	}
+	return d.nbdWritten("Write", start, count, t, d.nbd.w.write(p, int64(start*512)))
+}
+
+// WriteAsync implements VixDiskLib_WriteAsync, with the checks of Write. An invalid handle and a write in the other
+// I/O mode than the handle's first one are returned at once, without a call to done, as the reference answers
+// (HOTADD-A001). Over NBDSSL and NBD (D-A008) it returns once the write is accepted, as the reference returns
+// (NBD-A005): a goroutine of the handle sends the accepted writes in call order, several are in flight together,
+// and done is called from a library goroutine when the write's replies have come, as the reference calls back on a
+// thread of its own (NET-A002, NW3). The caller's buffer is used until then; Wait and Close wait for every callback.
+// Over HotAdd the write is made on the calling thread, as the reference makes it (HOTADD-A001). Every other refusal,
+// and the result over HotAdd, goes to done before WriteAsync returns, with no lock held: done may call the library
+// again.
+func WriteAsync(h uint64, start, count uint64, buf unsafe.Pointer, done func(error)) error {
+	d, err := getDisk(h, "WriteAsync")
+	if err != nil {
+		return err
+	}
+	if WriteModeMixed(h, true) {
+		return vix.New(vix.EAsyncMixedMode, "WriteAsync", nil)
+	}
+	d.mu.RLock()
+	err = d.writeArgs("WriteAsync", start, count, buf)
+	if vix.ToCode(err) == vix.EInvalidHandle {
+		d.mu.RUnlock() // closed meanwhile
+		return err
+	}
+	if err != nil || count == 0 || d.att != nil {
+		if err == nil && count > 0 {
+			err = d.writeHotAdd("WriteAsync", unsafe.Slice((*byte)(buf), count*512), start, count, time.Now())
+		}
+		d.mu.RUnlock()
+		done(err)
+		return nil
+	}
+	p, t := unsafe.Slice((*byte)(buf), count*512), time.Now()
+	d.async.add()
+	d.nbd.w.queue(p, int64(start*512), func(err error) {
+		defer d.async.done()
+		done(d.nbdWritten("WriteAsync", start, count, t, err))
+	})
+	d.mu.RUnlock()
+	return nil
+}
+
+// writeArgs checks a write of count sectors at start from buf on an open handle: read-only, then the arguments. A
+// zero count is a write that does nothing. d.mu is held.
+func (d *Disk) writeArgs(fn string, start, count uint64, buf unsafe.Pointer) error {
 	switch {
 	case d.closed:
-		return vix.New(vix.EInvalidHandle, "Write", nil)
+		return vix.New(vix.EInvalidHandle, fn, nil)
 	case d.readOnly || (d.att == nil && (d.nbd == nil || d.nbd.w == nil)):
-		return vix.New(vix.EFileReadOnly, "Write", nil)
+		return vix.New(vix.EFileReadOnly, fn, nil)
 	case count == 0:
 		return nil
 	case buf == nil:
 		return codeErr(vix.EInvalidArg, "NULL buffer")
 	case start >= d.sectors || count > d.sectors-start:
-		return vix.New(vix.EDiskOutOfRange, "Write", fmt.Errorf("sectors %d+%d outside %d", start, count, d.sectors))
+		return vix.New(vix.EDiskOutOfRange, fn, fmt.Errorf("sectors %d+%d outside %d", start, count, d.sectors))
 	}
-	p := unsafe.Slice((*byte)(buf), count*512)
-	t := time.Now()
-	if d.att != nil {
-		if err := d.att.WriteFull(p, int64(start*512)); err != nil {
-			code := vix.ToCode(err)
-			verr := vix.New(code, "Write", err)
-			why := ""
-			if errors.Is(err, syscall.ENOSPC) {
-				// The kernel also answers a write to a device removed from the guest this way (HOTADD-A001).
-				why = "; no space on the device: the datastore is full, or the device was removed from the worker"
-			}
-			logx.Write.Warnf("Write %d sectors at %d of %s failed: error %d (%s): %v%s", count, start, d.path, int(code), code.Text(), err, why)
-			d.conn.noteFailure(logx.Write, verr)
-			return verr
+	return nil
+}
+
+// writeHotAdd writes p at sector start of a disk attached for writing over HotAdd, on the calling thread.
+func (d *Disk) writeHotAdd(fn string, p []byte, start, count uint64, t time.Time) error {
+	if err := d.att.WriteFull(p, int64(start*512)); err != nil {
+		code := vix.ToCode(err)
+		verr := vix.New(code, fn, err)
+		why := ""
+		if errors.Is(err, syscall.ENOSPC) {
+			// The kernel also answers a write to a device removed from the guest this way (HOTADD-A001).
+			why = "; no space on the device: the datastore is full, or the device was removed from the worker"
 		}
-		d.accountWrite(int64(count*512), time.Since(t))
-		return nil
+		logx.Write.Warnf("%s %d sectors at %d of %s failed: error %d (%s): %v%s", fn, count, start, d.path, int(code), code.Text(), err, why)
+		d.conn.noteFailure(logx.Write, verr)
+		return verr
 	}
-	if err := d.nbd.w.write(p, int64(start*512)); err != nil {
+	d.accountWrite(int64(count*512), time.Since(t))
+	return nil
+}
+
+// nbdWritten reports the result of a write over NBDSSL or NBD that started at t.
+func (d *Disk) nbdWritten(fn string, start, count uint64, t time.Time, err error) error {
+	if err != nil {
 		code := nbdWriteCode(err)
-		verr := vix.New(code, "Write", err)
-		logx.Write.NFC().Warnf("Write %d sectors at %d of %s failed: error %d (%s): %v", count, start, d.path, int(code), code.Text(), err)
+		verr := vix.New(code, fn, err)
+		logx.Write.NFC().Warnf("%s %d sectors at %d of %s failed: error %d (%s): %v", fn, count, start, d.path, int(code), code.Text(), err)
 		d.conn.noteFailure(logx.Write, verr)
 		return verr
 	}

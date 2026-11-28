@@ -410,9 +410,16 @@ err = VixDiskLib_Close(disk);
   and its LVM restricted (`OPERATIONS.md`).
 - **Requests.** Offsets and lengths are in 512-byte sectors, as for reads.
   A write that reaches past the end of the disk fails with 16007 and
-  writes nothing. `WriteAsync` returns `VIX_ASYNC` and calls its callback on
-  the calling thread before it returns. Do not mix `Write` and `WriteAsync`
-  on one handle.
+  writes nothing. `WriteAsync` returns `VIX_ASYNC`. Over NBDSSL and NBD it
+  returns before anything is sent, and its callback runs on a library
+  thread once the host has answered: keep the
+  buffer unchanged until then, and wait for the callback of an earlier
+  write before you start one that overlaps it, as the order of overlapping
+  writes in flight is not defined. Over HotAdd the callback runs before
+  `WriteAsync` returns. A refusal (a read-only handle, a NULL buffer, a
+  range past the end) reaches the callback before `WriteAsync` returns.
+  Do not call `Wait` or `Close` for a handle from one of its callbacks,
+  and do not mix `Write` and `WriteAsync` on one handle.
 - **Durability.** A `Write` that returned 0 is not yet stored. Call
   `Flush` and check it before you treat the copy as complete: only a
   successful `Flush` says that what was written before it is on the

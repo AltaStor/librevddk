@@ -40,6 +40,9 @@ type SourceDisk struct {
 	RDMDevice   string
 	RDMLun      string
 	Independent bool // source disk mode independent_*; not captured by snapshots
+	// MultiWriter: the backing's sharing mode is sharingMultiWriter, so several VMs may have the disk open and
+	// write it at once. Such a disk is never written (D-A001).
+	MultiWriter bool
 	// PoweredOff: the source VM is powered off. Without a snapshot its
 	// current disk is attached, as the reference does (D-0031); a running
 	// VM's disk can only be read through a snapshot.

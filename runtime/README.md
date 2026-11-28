@@ -44,8 +44,8 @@ Check the kit before use: `sha256sum -c SHA256SUMS`.
     (TCP 902, or the host's vSphere Backup NFC address), with TLS for
     NBDSSL and in clear text for NBD. No worker VM is needed: any Linux
     machine that reaches vCenter and the host can read. Several requests
-    are in flight at once, and `ReadAsync` is asynchronous, as in VMware's
-    library.
+    are in flight at once, and `ReadAsync` and `WriteAsync` are
+    asynchronous, as in VMware's library.
 - **The transport list.** `ListTransportModes` returns
   `hotadd:nbdssl:nbd`, VMware's order without `file` and `san`; an
   application that passes no list gets those three in that order. A list
@@ -122,13 +122,22 @@ upgrade of the library.
   VM has snapshots, its base disk otherwise. Flat, sparse and SEsparse
   disks only. Anything else fails `Open` with 13 before any transport is
   tried: a snapshot named, a file lower in the chain, a running VM, an
-  independent disk, a raw device mapping, an encrypted disk.
+  independent disk, a raw device mapping, an encrypted disk, a disk shared
+  for multi-writer access (another VM that is running may have it open).
 - **Transports.** A write open tries the listed transports whose switch is
   on, in the list's order. It moves on from HotAdd only when HotAdd cannot
   run on this machine, or when the datastore may not hold the write (below),
   and says so in the log. It never moves from NBDSSL to clear-text NBD. A
   write over NBD crosses the network unencrypted and can be read and
   changed on the way; the log warns at each such open.
+- **`WriteAsync`.** Over NBDSSL and NBD it returns `VIX_ASYNC` at once,
+  as with VMware's library, and the callback runs on a library thread when
+  the host has answered: keep the buffer unchanged until then. Up to
+  `OpenVDDK.nbd.write.inFlight` requests (16) are in flight together, so a
+  program that keeps several `WriteAsync` calls outstanding, as nbdkit's
+  VDDK plugin does, writes faster over a network with latency. Over
+  HotAdd the write is made before `WriteAsync` returns, as with VMware's
+  library.
 - **Call `Flush` and check it.** A completed `Write` is not yet stored.
   Only a successful `Flush` says that what was written before it is on the
   datastore; `Close` flushes too and returns an error when that fails.
@@ -173,7 +182,8 @@ lists every difference for writes.
   supported.
 - **Writes outside the limits above:** running VMs, snapshots, files lower
   in a snapshot chain, independent disks, raw device mappings, encrypted
-  disks, and the calls that change a disk's metadata or layout. See
+  disks, multi-writer disks, and the calls that change a disk's metadata
+  or layout. See
   `KNOWN-DIFFERENCES.md` for the exact codes.
 
 ## Installing
@@ -444,6 +454,7 @@ names the same keys and keeps working too.
 | `vixDiskLib.transport.LogLevel`, `vixDiskLib.nfc.LogLevel` | all messages | VMware's keys: hold messages back by level (warnings from 1, informational messages from 3); NBDSSL and NBD messages follow the NFC key |
 | `vixDiskLib.nfcAio.Session.BufCount` | host default | VMware's key, same meaning: the number of those buffers (1 to 16). Buffer size × count is host memory per session; the host refuses too much (2 MiB × 16 was refused in our tests) |
 | `OpenVDDK.nbd.inFlight` | `16` | NBDSSL and NBD: requests of 1 MiB kept in flight on each of a disk's NFC sessions (1 to 64) |
+| `OpenVDDK.nbd.write.inFlight` | `16` | NBDSSL and NBD, a disk open for writing: write requests of up to 4 MiB kept in flight on its one NFC session (1 to 64); `1` sends one at a time |
 | `OpenVDDK.nbd.sessions` | `1` | NBDSSL and NBD: NFC sessions each open disk is opened in, the read requests sent to them in turn (1 to 16). From a slow datastore the host serves each session one piece at a time, so more sessions raise the rate. Every session is one more NFC connection to the host |
 | `OpenVDDK.nbd.readAheadKB` | `2048` | NBDSSL and NBD: read-ahead block size in KiB, a multiple of 512 bytes up to 65536; `0` turns read-ahead off |
 | `OpenVDDK.nbd.readAheadDepth` | `8` | NBDSSL and NBD: read-ahead blocks kept in flight per open disk (1 to 64) |

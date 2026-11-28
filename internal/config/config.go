@@ -158,6 +158,7 @@ var ownKeys = map[string]bool{
 	"openvix.nbd.readaheaddepth":      true,
 	"openvix.nbd.sessions":            true,
 	"openvix.nbd.write":               true,
+	"openvix.nbd.write.inflight":      true,
 	"openvix.trace.file":              true,
 }
 

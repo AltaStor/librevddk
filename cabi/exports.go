@@ -463,7 +463,7 @@ func ovx_go_write_denied(disk C.uintptr_t, kind C.int) C.uint64_t {
 //
 //export ovx_go_write
 func ovx_go_write(disk C.uintptr_t, start, count C.uint64_t, buf *C.uint8_t) C.uint64_t {
-	if err := core.Write(uint64(disk), uint64(start), uint64(count), unsafe.Pointer(buf), false); err != nil {
+	if err := core.Write(uint64(disk), uint64(start), uint64(count), unsafe.Pointer(buf)); err != nil {
 		return result(err)
 	}
 	return code(vix.OK)
@@ -472,22 +472,23 @@ func ovx_go_write(disk C.uintptr_t, start, count C.uint64_t, buf *C.uint8_t) C.u
 // ovx_go_write_async implements VixDiskLib_WriteAsync: an invalid handle and
 // a write in the other I/O mode than the handle's first one fail at once
 // without a callback, as the reference answers (HOTADD-A001); otherwise the
-// write completes on the calling thread, the callback gets its result before
-// this returns, and the answer is VIX_ASYNC. A read-only handle's refusal
-// (11) goes to the callback, as before (A15).
+// answer is VIX_ASYNC. Over NBDSSL and NBD the callback runs on a library
+// thread once the host has answered, and the buffer is used until then
+// (D-A008); over HotAdd, and for every refusal, it runs before this returns.
+// A read-only handle's refusal (11) goes to the callback, as before (A15).
 //
 //export ovx_go_write_async
 func ovx_go_write_async(disk C.uintptr_t, start, count C.uint64_t, buf *C.uint8_t, cb, cbData unsafe.Pointer) C.uint64_t {
-	err := core.Write(uint64(disk), uint64(start), uint64(count), unsafe.Pointer(buf), true)
-	switch vix.ToCode(err) {
-	case vix.EInvalidHandle, vix.EAsyncMixedMode:
+	err := core.WriteAsync(uint64(disk), uint64(start), uint64(count), unsafe.Pointer(buf), func(err error) {
+		rc := code(vix.OK)
+		if err != nil {
+			rc = result(err)
+		}
+		C.ovx_c_complete(cb, cbData, rc)
+	})
+	if err != nil {
 		return result(err)
 	}
-	rc := code(vix.OK)
-	if err != nil {
-		rc = result(err)
-	}
-	C.ovx_c_complete(cb, cbData, rc)
 	return code(vix.Async)
 }
 

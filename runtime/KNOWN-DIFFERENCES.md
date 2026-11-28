@@ -89,9 +89,9 @@ writes with VMware's VDDK 9.1 (see "Writing").
   also writes a snapshot point and a file lower in a snapshot chain, which
   changes the snapshot's content and breaks the chain: the VM's current
   state then fails to open with 16008 (HOTADD-A001). LibreVDDK refuses those
-  opens, and running VMs, independent disks, raw device mappings and
-  encrypted disks, with `VIX_E_FILE_ACCESS_ERROR` (13) before any transport
-  is tried.
+  opens, and running VMs, independent disks, raw device mappings, encrypted
+  disks and disks shared for multi-writer access, with
+  `VIX_E_FILE_ACCESS_ERROR` (13) before any transport is tried.
 - **A read-only handle.** On a disk opened read-only, `Write`,
   `WriteMetadata`, `Shrink` and `Defragment` return `VIX_E_FILE_READ_ONLY`
   (11); `WriteAsync` returns `VIX_ASYNC` and reports 11 through its
@@ -356,11 +356,12 @@ same bytes and allocated the same space (HOTADD-A004).
   worker's udev see what was written. When something on the worker then
   claims the disk (LVM, MD, a mount), LibreVDDK leaves it attached, with its
   journal record, for review, instead of pulling it away.
-- **`WriteAsync` over NBDSSL and NBD.** VMware's library returns
-  `VIX_ASYNC` and calls back on a thread of its own. LibreVDDK returns
-  `VIX_ASYNC` too, but writes on the calling thread and calls back before
-  it returns, as both libraries do over HotAdd. A program that waits for
-  the callback sees no difference.
+- **`WriteAsync` over NBDSSL and NBD.** Both libraries return
+  `VIX_ASYNC` at once, keep several write requests in flight and call back
+  on a thread of their own. VMware's library ran every callback of an open on
+  one thread; LibreVDDK runs them on its library threads, not always the
+  same one. Before 26.11.28 LibreVDDK wrote on the calling thread and
+  called back before it returned.
 - **Change tracking.** A write over HotAdd ends the disk's changed block
   tracking with both libraries; over NBDSSL and NBD it is kept
   (HOTADD-A004).

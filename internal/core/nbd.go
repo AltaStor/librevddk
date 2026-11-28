@@ -103,12 +103,13 @@ func closeNBDSession(path string, c *nfc.Conn, h uint64) error {
 
 // nbdSettings are the NBD and NBDSSL settings of the configuration file.
 type nbdSettings struct {
-	inFlight int              // requests in flight per session
-	sessions int              // NFC sessions per open disk
-	ra       readahead.Config // the read-ahead, when raOn
-	raOn     bool
-	aioBuf   uint32 // NFC AIO buffer size in bytes asked of the host (0: its default)
-	aioCount uint32 // NFC AIO buffers asked of the host (0: its default)
+	inFlight  int              // requests in flight per session
+	wInFlight int              // requests in flight in the session of a disk open for writing (D-A008)
+	sessions  int              // NFC sessions per open disk
+	ra        readahead.Config // the read-ahead, when raOn
+	raOn      bool
+	aioBuf    uint32 // NFC AIO buffer size in bytes asked of the host (0: its default)
+	aioCount  uint32 // NFC AIO buffers asked of the host (0: its default)
 	// VMware's vixDiskLib.nfc.ReadTimeoutMs and the four
 	// vixDiskLib.nfcAio.SocketOption keys (D-0049); 0: not set.
 	readTimeout                time.Duration
@@ -118,11 +119,13 @@ type nbdSettings struct {
 
 // nbdDefaults: one NFC session per disk, keeping up to 16 requests of 1 MiB
 // in flight; the read-ahead fetches 2 MiB blocks, 8 ahead, after two
-// sequential reads.
-var nbdDefaults = nbdSettings{inFlight: 16, sessions: 1, ra: readahead.Config{Block: 2 << 20, Depth: 8, Align: 512, Trigger: 2}, raOn: true}
+// sequential reads. A disk open for writing keeps up to 16 write requests
+// in flight: nbdkit's VDDK plugin keeps up to 16 WriteAsync calls
+// outstanding, and VMware's library took them all (NBD-A005).
+var nbdDefaults = nbdSettings{inFlight: 16, wInFlight: 16, sessions: 1, ra: readahead.Config{Block: 2 << 20, Depth: 8, Align: 512, Trigger: 2}, raOn: true}
 
-// nbdConfig reads OpenVDDK.nbd.inFlight (1 to 64), OpenVDDK.nbd.sessions (1 to
-// 16), OpenVDDK.nbd.readAheadKB (a multiple of 512 bytes up to 65536 KiB; 0
+// nbdConfig reads OpenVDDK.nbd.inFlight (1 to 64), OpenVDDK.nbd.write.inFlight
+// (1 to 64), OpenVDDK.nbd.sessions (1 to 16), OpenVDDK.nbd.readAheadKB (a multiple of 512 bytes up to 65536 KiB; 0
 // disables read-ahead) and OpenVDDK.nbd.readAheadDepth (1 to 64), and
 // VMware's documented vixDiskLib.nfcAio.Session.BufSizeIn64KB (1 to 32) and
 // vixDiskLib.nfcAio.Session.BufCount (1 to 16), which the host is asked for
@@ -135,6 +138,13 @@ func nbdConfig(cfg *config.Config) nbdSettings {
 			st.inFlight = x
 		} else {
 			logx.OpenEx.NFC().Warnf("OpenVDDK.nbd.inFlight = %q is not 1 to 64; using %d", v, st.inFlight)
+		}
+	}
+	if v, ok := cfg.Get("OpenVDDK.nbd.write.inFlight"); ok {
+		if x, err := strconv.Atoi(v); err == nil && x >= 1 && x <= 64 {
+			st.wInFlight = x
+		} else {
+			logx.OpenEx.NFC().Warnf("OpenVDDK.nbd.write.inFlight = %q is not 1 to 64; using %d", v, st.wInFlight)
 		}
 	}
 	if v, ok := cfg.Get("OpenVDDK.nbd.sessions"); ok {
@@ -232,7 +242,11 @@ func openNBD(ctx context.Context, c *Connection, sess *vsphere.Session, det vsph
 	if ssl && mode == transport.NBD {
 		logx.OpenEx.NFC().Infof("%s: the disk is encrypted, so the host accepts it only over an encrypted NFC stream; NBD was asked for, and the stream is encrypted as with NBDSSL (VMware's library does the same and also reports NBD)", path)
 	}
-	opts := nfc.Options{SSL: ssl, Operation: "nbdmode", InFlight: st.inFlight, SkipZeros: flags&FlagSkipZeros != 0,
+	inFlight := st.inFlight
+	if writable {
+		inFlight = st.wInFlight
+	}
+	opts := nfc.Options{SSL: ssl, Operation: "nbdmode", InFlight: inFlight, SkipZeros: flags&FlagSkipZeros != 0,
 		AIOBufSize: st.aioBuf, AIOBufCount: st.aioCount, ReadTimeout: st.readTimeout,
 		SndBuf: st.sndBuf, RcvBuf: st.rcvBuf, ServerSndBuf: st.serverSndBuf, ServerRcvBuf: st.serverRcvBuf}
 	if opts.SSL && !nfc.AESHardware() {
@@ -280,7 +294,7 @@ func openNBD(ctx context.Context, c *Connection, sess *vsphere.Session, det vsph
 	nd := &nbdDisk{conn: nc, handle: h}
 	if writable {
 		// One session and no read-ahead: reads and writes in other sessions could cross (D-A002).
-		nd.w = &nbdWrite{s: nc, handle: h}
+		nd.w = &nbdWrite{s: nfcSession{nc}, handle: h}
 		if st.sessions > 1 {
 			logx.OpenEx.NFC().Infof("%s: open for writing in one NFC session; OpenVDDK.nbd.sessions = %d applies to reads", path, st.sessions)
 		}
