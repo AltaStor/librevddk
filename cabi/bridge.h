@@ -1,5 +1,6 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -41,8 +42,10 @@ typedef struct {
 /* Deliver one preformatted message to the registered callback, if any. */
 int ovx_c_emit(int level, const char *msg);
 
-/* Allocate a block list for n blocks (C heap, freed by FreeBlockList). */
-VixDiskLibBlockList *ovx_c_alloc_blocklist(uint32_t n);
+/* A block list of n blocks, given as offset and length pairs (C heap, freed
+ * by FreeBlockList). The list is filled here because on Windows its blocks
+ * sit at a 4-byte offset, which cgo cannot address. */
+VixDiskLibBlockList *ovx_c_make_blocklist(const uint64_t *blocks, uint32_t n);
 
 /* Call a consumer's completion callback (cb is a VixDiskLibCompletionCB)
  * for an asynchronous read over NBD or NBDSSL: from a library thread, or

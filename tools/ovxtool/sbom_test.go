@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -6,6 +7,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -61,6 +64,60 @@ func TestSBOMDocument(t *testing.T) {
 	}
 	if len(names) != 6 { // 2 binaries, Go, 2 modules, glibc
 		t.Fatalf("%d packages: %v", len(names), names)
+	}
+}
+
+// The Windows DLL contains parts of the mingw-w64 runtime and of libgcc and uses the Universal C Runtime; it does
+// not depend on glibc.
+func TestSBOMWindowsDLL(t *testing.T) {
+	xsys := &debug.Module{Path: "golang.org/x/sys", Version: "v0.48.0", Sum: "h1:y"}
+	info := sbomInfo(xsys)
+	info.Settings = []debug.BuildSetting{{Key: "-buildmode", Value: "c-archive"}, {Key: "CGO_ENABLED", Value: "1"},
+		{Key: "GOOS", Value: "windows"}}
+	var buf bytes.Buffer
+	if err := writeSBOM(&buf, "26.11.28", "abc", time.Unix(0, 0).UTC(), []sbomBinary{{Name: "vixDiskLib.dll", SHA: "cc", Info: info}}); err != nil {
+		t.Fatal(err)
+	}
+	var d spdxDoc
+	if err := json.Unmarshal(buf.Bytes(), &d); err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]spdxPackage{}
+	for _, p := range d.Packages {
+		names[p.Name] = p
+	}
+	if p := names["mingw-w64 runtime (mingw-w64-crt)"]; p.LicenseDeclared != "ZPL-2.1" {
+		t.Errorf("mingw-w64 runtime %+v", p)
+	}
+	if p := names["libgcc"]; p.LicenseDeclared != "GPL-3.0-or-later WITH GCC-exception-3.1" {
+		t.Errorf("libgcc %+v", p)
+	}
+	if _, ok := names["Universal C Runtime (api-ms-win-crt)"]; !ok {
+		t.Error("the DLL's Universal C Runtime dependency is missing")
+	}
+	if _, ok := names["GNU C Library (glibc)"]; ok {
+		t.Error("the DLL depends on glibc")
+	}
+}
+
+// The versions of the statically linked C code are those the Windows build container pins.
+func TestSBOMWindowsVersionsPinned(t *testing.T) {
+	cf, err := os.ReadFile("../container/Containerfile.win64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := func(arg string) string {
+		m := regexp.MustCompile(`(?m)^ARG ` + arg + `=([0-9.]+)`).FindSubmatch(cf)
+		if m == nil {
+			t.Fatalf("no ARG %s in Containerfile.win64", arg)
+		}
+		return string(m[1])
+	}
+	want := map[string]string{"SPDXRef-C-mingw-w64-crt": pin("MINGW_CRT"), "SPDXRef-C-libgcc": pin("MINGW_GCC")}
+	for _, c := range windowsCRuntime {
+		if c.VersionInfo != want[c.SPDXID] {
+			t.Errorf("%s: version %s, the container pins %s", c.SPDXID, c.VersionInfo, want[c.SPDXID])
+		}
 	}
 }
 

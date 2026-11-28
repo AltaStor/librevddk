@@ -1,14 +1,17 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
 /* SHA-256 (FIPS 180-4). Verified against sha256sum by tests/consumer/selftest. */
 #include "sha256.h"
 
-#include <dlfcn.h>
 #include <pthread.h>
 #include <stdlib.h>
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -126,8 +129,10 @@ static struct {
 
 static pthread_once_t ossl_once = PTHREAD_ONCE_INIT;
 
+/* On Windows no OpenSSL is looked for: the built-in code hashes. */
 static void ossl_load(void)
 {
+#ifndef _WIN32
    const char *force = getenv("OPENVIX_SHA256");
    if (force != NULL && strcmp(force, "builtin") == 0) {
       return;
@@ -149,6 +154,7 @@ static void ossl_load(void)
          return;
       }
    }
+#endif
 }
 
 const char *sha256_backend(void)

@@ -11,7 +11,7 @@ package main
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../include -std=gnu11 -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter
-#cgo LDFLAGS: -lpthread
+#cgo linux LDFLAGS: -lpthread
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -302,14 +302,13 @@ func ovx_go_query_allocated(disk C.uintptr_t, start, count, chunk C.uint64_t, ou
 	if err != nil {
 		return result(err)
 	}
-	list := C.ovx_c_alloc_blocklist(C.uint32_t(len(blocks)))
+	pairs := make([]C.uint64_t, max(2*len(blocks), 2))
+	for i, b := range blocks {
+		pairs[2*i], pairs[2*i+1] = C.uint64_t(b.Offset), C.uint64_t(b.Length)
+	}
+	list := C.ovx_c_make_blocklist(&pairs[0], C.uint32_t(len(blocks)))
 	if list == nil {
 		return code(vix.EOutOfMemory)
-	}
-	dst := unsafe.Slice((*C.VixDiskLibBlock)(unsafe.Pointer(&list.blocks[0])), len(blocks))
-	for i, b := range blocks {
-		dst[i].offset = C.VixDiskLibSectorType(b.Offset)
-		dst[i].length = C.VixDiskLibSectorType(b.Length)
 	}
 	*(**C.VixDiskLibBlockList)(out) = list
 	return code(vix.OK)

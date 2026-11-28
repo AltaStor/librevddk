@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "generation": "VixDiskLib 8.0.3, Windows x86-64",
+  "reference": {
+    "package": "VMware-vix-disklib-8.0.3-23950268.x86_64.zip",
+    "package_sha256": "1d81cf4b393fa75f23312a33532d3cad8bd2fa7fa137992adea01c897cc00eec",
+    "library": "bin/vixDiskLib.dll",
+    "library_sha256": "f2b4924f7168998aee92eb37f520379d59d4c2e6ccef798542ccda84e149a566"
+  },
+  "functions_from": "abi/vddk-8.0.3/manifest.json",
+  "dll": "vixDiskLib.dll",
+  "import_library": "vixDiskLib.lib",
+  "machine": "AMD64",
+  "dll_characteristics": ["DYNAMIC_BASE", "HIGH_ENTROPY_VA", "NX_COMPAT"],
+  "allowed_imports": ["KERNEL32.dll", "api-ms-win-crt-*-l1-1-0.dll"],
+  "reference_internal_exports": 3,
+  "version_resource": {"ProductName": "LibreVDDK", "OriginalFilename": "vixDiskLib.dll"},
+  "forbidden_resource_text": ["VMware", "Broadcom"]
+}

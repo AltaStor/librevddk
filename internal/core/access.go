@@ -11,7 +11,6 @@ import (
 
 	"github.com/openvddk/openvddk/internal/hotadd"
 	"github.com/openvddk/openvddk/internal/lifecycle"
-	"github.com/openvddk/openvddk/internal/linuxdev"
 	"github.com/openvddk/openvddk/internal/logx"
 	"github.com/openvddk/openvddk/internal/vix"
 	"github.com/openvddk/openvddk/internal/vsphere"
@@ -99,18 +98,16 @@ func Cleanup(p Params) (cleaned, remaining uint32, err error) {
 	if p.Server == "" {
 		return 0, 0, nil // local connections have nothing to clean
 	}
-	cfg := lifecycle.Global.Config()
-	dir := "/var/lib/openvix/hotadd"
-	if v, ok := cfg.Get("OpenVDDK.hotadd.journalDir"); ok && v != "" {
-		dir = v
+	if !hotAddBuilt {
+		return 0, 0, nil // without HotAdd there is no journal and nothing to clean (D-A007)
 	}
-	j, jerr := hotadd.OpenJournal(dir)
+	j, jerr := hotadd.OpenJournal(journalDir(lifecycle.Global.Config()))
 	if jerr != nil {
 		return 0, 0, vix.New(vix.EFileAccessError, "Cleanup", jerr)
 	}
 	err = withSession(p, logx.Cleanup, func(ctx context.Context, s *vsphere.Session) error {
 		plat := vsphere.Platform{S: s}
-		host := hotadd.SystemHost{H: linuxdev.System}
+		host := localHost()
 		proxy, perr := hotadd.IdentifyProxy(ctx, plat, host, j)
 		if perr != nil {
 			return vix.New(vix.EFail, "Cleanup", perr)

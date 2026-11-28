@@ -10,7 +10,8 @@ coverage is in `COMPATIBILITY.md`; the full test lists are
 `docs/HOTADD-QUALIFICATION.md` and `docs/NBD-QUALIFICATION.md`.
 
 Status: 2026-11-27, LibreVDDK 26.11.27, which adds writes (D-A001 to D-A004,
-"Writing" below) to OpenVDDK 0.7.5 (released 2026-11-22 from `main`).
+"Writing" below) to OpenVDDK 0.7.5 (released 2026-11-22 from `main`). The Windows rows are from
+2026-11-28, LibreVDDK 26.11.28 (D-A007).
 Changed in OpenVDDK 0.7.5 since 0.7.4: vSphere 9.1.1 (tested after 0.7.4 was released), encrypted VMs over NBD
 (0.7.5), and ESXi 7.0 GA, verified on 0.7.5 by the reporter of
 openvddk/openvddk#1 on 2026-11-23. Signing in to an ESXi host directly is new in 0.7.4. The HotAdd-only
@@ -21,7 +22,9 @@ line (`release/hotadd`, 0.6.x) is retired (D-0044).
 | Item | Supported | Notes |
 |---|---|---|
 | ABI | VixDiskLib 8.0.3 (`libvixDiskLib.so.8.0.3`) | drop-in; programs written against 8.0.3 need no change (`COMPATIBILITY.md`) |
+| ABI on Windows | VixDiskLib 8.0.3's 43 public functions in `vixDiskLib.dll`, bound by name, with `vixDiskLib.lib` | the Windows layout of VMware's header (4-byte packing); internal and VDDK 9.x functions are not exported (D-A007, ABI-A001) |
 | Operating system | Linux x86-64, glibc 2.28 or newer | built in an Enterprise Linux 8 container; depends on nothing but glibc |
+| Operating system, Windows | Windows x64, built for Windows 10 and Windows Server 2016 or newer; tested on Windows Server (build 26100) | built in a Debian 13 container with mingw-w64 for the Universal C Runtime; depends on nothing but Windows. NBDSSL and NBD only, reads and writes; HotAdd is not built for Windows. Compared with VDDK 9.1 for Windows: whole-disk reads, allocation maps and writes identical through vCenter and on an ESXi host directly, with nbdkit's VDDK plugin, `vixcopy` and `vixmulti` (NBD-A006) |
 | Tested reader systems | AlmaLinux 9.8 (all transports); Debian 13 live (HotAdd, a worker without a disk of its own, HOTADD-0036); Ubuntu 24.04 as a KVM instance outside vSphere (NBDSSL, NBD; NBD-0020 to NBD-0022) | outside a VMware virtual machine HotAdd is skipped for the next listed transport, as VMware's library skips it (NBD-0021) |
 | Transports | HotAdd, NBDSSL, NBD (listed in that order) | SAN and local file access are not supported (D-0039); a consumer's transport list is read as VMware's library reads it, every ordered list of the five names verified inside and outside vSphere (NBD-0021) |
 | Writing | the current disk of a powered-off VM, no snapshot named; off unless switched on per transport family (D-A001) | HotAdd, NBDSSL and NBD; see "Writing" below |

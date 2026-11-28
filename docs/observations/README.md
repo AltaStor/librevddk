@@ -19,6 +19,8 @@ it. Performance figures are not published.
 |---|---|
 | [ABI-0001](ABI-0001-reference-elf-identity.md) | Reference ELF identity, symbol versions and layout |
 | [ABI-0002](ABI-0002-vddk-7.0.3-identity.md) | VDDK 7.0.3 compared with VDDK 8.0.3 |
+| [ABI-A001](ABI-A001-windows-exports-layout-offline.md) | VDDK on Windows: exports, binding, layout and offline behavior (D-A007) |
+| [ABI-A002](ABI-A002-windows-paths-and-hotadd-list.md) | VDDK on Windows: local paths and a HotAdd-only transport list (D-A007) |
 | [LIFE-0001](LIFE-0001-lifecycle.md) | Initialization lifecycle and pre-initialization behavior |
 | [ARG-0001](ARG-0001-argument-validation.md) | Argument validation, error text, connection parameters |
 | [HOTADD-0001](HOTADD-0001-reference-hotadd-vsphere7.md) | Reference HotAdd read on vSphere 7.0.3 |
@@ -125,6 +127,7 @@ it. Performance figures are not published.
 | [NBD-A003](NBD-A003-altastor-backup-replication.md) | AltaStor Backup & Replication backing up and restoring over NBDSSL and NBD |
 | [NBD-A004](NBD-A004-writeasync-in-flight.md) | LibreVDDK's asynchronous WriteAsync with sixteen writes in flight over NBDSSL, against one (D-A008) |
 | [NBD-A005](NBD-A005-nbdkit-writes-both-libraries.md) | nbdkit's VDDK plugin writing over NBDSSL through LibreVDDK and through VMware's library (D-A008) |
+| [NBD-A006](NBD-A006-windows-reads-and-writes.md) | The Windows library over NBDSSL and NBD, reads and writes, against VDDK 9.1 (D-A007) |
 | [NET-0001](NET-0001-lab-captures-and-access-calls.md) | Lab network captures, and the basis of the access-control calls |
 | [NET-0002](NET-0002-allocation-query-over-nfc.md) | The reference's allocation query over NFC |
 | [NET-0003](NET-0003-nbd-read-over-nfc.md) | The reference's NBD read: descriptor keys and data over NFC |

@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -15,6 +16,7 @@ import (
 )
 
 func TestTransportListOrder(t *testing.T) {
+	needHotAdd(t)
 	if got := transport.ListModes(); got != "hotadd:nbdssl:nbd" {
 		t.Fatalf("ListModes() = %q", got)
 	}
@@ -30,6 +32,7 @@ func TestTransportListOrder(t *testing.T) {
 // string included, is refused at ConnectEx with VIX_E_INVALID_ARG; no list
 // at all means hotadd:nbdssl:nbd.
 func TestTransportListIsReadAsTheReferenceReadsIt(t *testing.T) {
+	needHotAdd(t)
 	savedVM := onVMwareVM
 	defer func() { onVMwareVM = savedVM }()
 	onVMwareVM = func() bool { return true } // inside vSphere (NBD-0021, place a)
@@ -91,6 +94,7 @@ func TestTransportListIsReadAsTheReferenceReadsIt(t *testing.T) {
 // with at least one of hotadd, nbdssl, nbd it connects and keeps exactly
 // those, in the caller's order; otherwise it fails with VIX_E_INVALID_ARG.
 func TestEveryOrderedTransportList(t *testing.T) {
+	needHotAdd(t)
 	saved, savedVM := checkHotAddProxy, onVMwareVM
 	defer func() { checkHotAddProxy, onVMwareVM = saved, savedVM }()
 	checkHotAddProxy = func(*Connection) error { return nil }
@@ -190,6 +194,14 @@ func TestOutsideAVMwareVM(t *testing.T) {
 	}
 	if checks != 0 {
 		t.Errorf("the HotAdd proxy check ran %d times outside a VMware VM", checks)
+	}
+}
+
+// needHotAdd skips a test of HotAdd's place in the transport choice where HotAdd is not built (D-A007).
+func needHotAdd(t *testing.T) {
+	t.Helper()
+	if !hotAddBuilt {
+		t.Skip("HotAdd is not built for this system")
 	}
 }
 

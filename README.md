@@ -8,10 +8,11 @@ LibreVDDK also writes disks and aims to cover more of the public API and behavio
 What it implements today is listed function by function in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 LibreVDDK is an independent implementation of VMware's VixDiskLib, the virtual disk library of
-VMware's VDDK 8.0.3, for Linux x86-64.
+VMware's VDDK 8.0.3, for Linux x86-64 and Windows x64.
 It is a drop-in replacement: it builds as `libvixDiskLib.so.8.0.3` (with the `.so.8` and `.so` links)
-and has the same C interface, so programs written for VixDiskLib, such as AltaStor Backup & Replication,
-nbdkit's VDDK plugin and virt-v2v, load it in place of VMware's library without source changes.
+and, on Windows, as `vixDiskLib.dll` with the import library `vixDiskLib.lib`, and has the same C interface,
+so programs written for VixDiskLib, such as AltaStor Backup & Replication, nbdkit's VDDK plugin and
+virt-v2v, load it in place of VMware's library without source changes.
 
 LibreVDDK reads disks at a snapshot or, on a powered-off VM, as they are.
 It also writes the current disk of a powered-off VM over HotAdd, NBDSSL and NBD, with no snapshot named.
@@ -66,6 +67,10 @@ problems" below).
 - Transports HotAdd, NBDSSL and NBD, listed as `hotadd:nbdssl:nbd`
   (D-0039). HotAdd is used through vCenter.
 - Linux x86-64 with glibc 2.28 or newer.
+- Windows x64, built for Windows 10 and Windows Server 2016 or newer, as `vixDiskLib.dll` over NBDSSL and NBD,
+  reads and writes; HotAdd is not built for Windows. The DLL exports the 43 public functions of VDDK 8.0.3
+  by name and nothing else, needs no runtime besides Windows' own C runtime, and was tested against VMware's
+  VDDK 9.1 for Windows on Windows Server (D-A007; "Windows" in [runtime/README.md](runtime/README.md)).
 - The 43 public functions of VixDiskLib 8.0.3 with the reference library's
   SONAME and symbol versions; the status of each function is in
   [COMPATIBILITY.md](COMPATIBILITY.md). Behaviour that differs from VMware's
@@ -108,6 +113,21 @@ the runtime kit holds what a program needs to run with the library (the library,
 the user guide); the developer kit adds the headers, examples, a pkg-config file and the developer guide. [TESTING.md](TESTING.md)
 lists every target.
 
+The Windows library is cross-built in a second pinned container, on Debian 13 with mingw-w64 for the
+Universal C Runtime; Windows hosts only run the programs built there (D-A007):
+
+```sh
+tools/container/run.sh --win64 make check-windows   # vixDiskLib.dll and vixDiskLib.lib, go vet with cgo,
+                                                    # the PE gate and the test programs for a Windows host
+tools/container/run.sh --win64 make repro-windows   # two clean builds of the DLL, byte-compared
+tools/container/run.sh --win64 make runtime-windows devkit-windows   # the Windows kits (zip)
+```
+
+The DLL lands in `build/windows/`. The Windows kits are `librevddk-runtime-<version>-<commit>-windows-x64.zip`,
+with `bin\vixDiskLib.dll` where VMware's package has it, and `librevddk-devkit-…-windows-x64.zip`, which adds the
+headers, `lib\vixDiskLib.lib`, `lib\vixDiskLib.def` and the examples. Neither holds `openvddk-admin`, whose
+tasks are those of a Linux HotAdd worker.
+
 Differential runs against VMware's library need VMware's VDDK package,
 which you obtain yourself; it is mounted read-only and is test input only:
 
@@ -120,17 +140,19 @@ OPENVIX_REF_DIR=/path/to/vmware-vix-disklib-distrib \
 
 | Path | Contents |
 |---|---|
-| `cabi/` | C ABI boundary: exported functions, callbacks, version script, layout pins; Go bridge (`package main`, c-shared) |
+| `cabi/` | C ABI boundary: exported functions, callbacks, version script, layout pins; Go bridge (`package main`, c-shared); for Windows the module definition file and the version resource |
 | `include/` | Independently written declarations: `openvix/vixdisklib_abi.h` and the source-compatibility header `vixDiskLib.h` (D-0038) |
 | `internal/` | Go implementation: `vix` errors, `lifecycle`, `config`, `handles`, `core`, `transport`, `logx`, `buildinfo`; HotAdd in `hotadd` (transaction, journal, recovery), `vsphere` (session, inventory, proxy reconfigure, access control), `linuxdev` (SCSI discovery, verified device I/O, host safety), `vmdk` (descriptor parser); NBD and NBDSSL in `nfc`; `readahead` |
 | `cmd/openvddk-admin/` | Recovery utility and diagnostic bundle |
 | `abi/vddk-8.0.3/` | ABI manifest and ledger source, reference ELF facts, layout, recorded reference transcript, accepted differences |
-| `tests/abi/` | Native C conformance harness, layout probe, fork test |
+| `abi/vddk-8.0.3-win64/` | The Windows manifest for the PE gate and the Windows layout (D-A007) |
+| `tests/abi/` | Native C conformance harness, layout probe, fork test; `winload`, the Windows load test |
+| `tests/nbdkit/` | The patch and build script for nbdkit's VDDK plugin on Windows, the consumer of the Windows tests |
 | `tests/consumer/` | `vixcopy` and other test consumers; `ab-swap.sh`, the library swap test against VMware's library with SHA-256 and timing (CONTRACT.md §124) |
 | `tests/lab/` | Live HotAdd tooling: observation harness, crash series, proxy residue check |
 | `tests/fixtures/` | Fixture definitions and golden hashes (the VM images are not distributed) |
-| `tools/ovxtool/` | ELF facts, ABI gate, layout check, transcript diff, ledger, SBOM |
-| `tools/container/` | Pinned build container and runner |
+| `tools/ovxtool/` | ELF facts, ABI gate, PE gate, layout check, transcript diff, ledger, SBOM, zip |
+| `tools/container/` | Pinned build containers (EL8; `Containerfile.win64` for Windows) and runner |
 | `configs/` | Lab description schema (example only) |
 | `runtime/`, `devkit/` | User guide, known differences, developer guide and examples shipped in the kits |
 | `docs/decisions/` | Decision records D-0001… |

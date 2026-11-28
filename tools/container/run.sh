@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Copyright 2026 Andrija Panic and the OpenVDDK contributors
+# Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Run a command inside the pinned EL8 build container.
+# Run a command inside the pinned EL8 build container, or with --win64 inside the pinned container that builds the
+# Windows library (D-A007).
 #
 #   tools/container/run.sh make check
+#   tools/container/run.sh --win64 make check-windows
 #   OPENVIX_REF_DIR=/path/to/vmware-vix-disklib-distrib tools/container/run.sh make differential
 #
 # Host requirements: Linux or WSL2 with rootless podman. No host compiler,
@@ -16,7 +19,15 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 containerfile="$here/Containerfile.el8"
-tag="openvddk-builder:$(sha256sum "$containerfile" | cut -c1-12)"
+image=openvddk-builder
+gocache=openvddk-gocache
+if [[ "${1:-}" == --win64 ]]; then
+  shift
+  containerfile="$here/Containerfile.win64"
+  image=openvddk-builder-win64
+  gocache=openvddk-gocache-win64
+fi
+tag="$image:$(sha256sum "$containerfile" | cut -c1-12)"
 
 if ! podman image exists "$tag"; then
   echo "run.sh: building $tag" >&2
@@ -35,7 +46,7 @@ args=(
   --rm "$net"
   --security-opt label=disable
   -v "$repo:/src"
-  -v openvddk-gocache:/root/.cache/go-build
+  -v "$gocache:/root/.cache/go-build"
   -v openvddk-gomod:/root/go/pkg/mod
   -e OPENVIX_BUILDER_IMAGE="$tag"
   -w /src
@@ -43,6 +54,10 @@ args=(
 if [[ -n "${OPENVIX_REF_DIR:-}" ]]; then
   # Reference VDDK: test input only, mounted read-only, never a build input.
   args+=(-v "$OPENVIX_REF_DIR:/ref:ro" -e OPENVIX_REF_DIR=/ref)
+fi
+if [[ -n "${OPENVIX_SOURCES_DIR:-}" ]]; then
+  # Source tarballs of test tools, such as nbdkit for the Windows tests; mounted read-only.
+  args+=(-v "$OPENVIX_SOURCES_DIR:/sources:ro")
 fi
 if [[ -t 0 && -t 1 ]]; then
   args+=(-it)

@@ -2,10 +2,11 @@
 // Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
+//go:build linux
+
 package linuxdev
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -30,9 +31,6 @@ type Device struct {
 	bounceMu sync.Mutex
 	bounce   []byte
 }
-
-// ErrIdentity reports that an opened device is not the expected disk.
-var ErrIdentity = errors.New("device identity verification failed")
 
 // OpenVerified opens /dev/<d.Name> read-only and proves, on the open file
 // descriptor, that it is the expected disk: same major:minor, same WWID and

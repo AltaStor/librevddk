@@ -50,15 +50,16 @@ static char *read_password(const char *file)
       fprintf(stderr, "cannot open %s: %s\n", file, strerror(errno));
       return NULL;
    }
-   char *line = NULL;
-   size_t cap = 0;
-   ssize_t n = getline(&line, &cap, f);
-   fclose(f);
-   if (n <= 0) {
+   /* fgets rather than getline, which Windows C libraries lack; a password has fewer than 4096 bytes. */
+   char *line = calloc(1, 4096);
+   if (!line || !fgets(line, 4096, f) || line[0] == '\0') {
+      fclose(f);
       fprintf(stderr, "%s is empty\n", file);
       free(line);
       return NULL;
    }
+   fclose(f);
+   size_t n = strlen(line);
    while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
       line[--n] = '\0';
    }

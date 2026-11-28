@@ -1,0 +1,371 @@
+Changes to nbdkit 1.48.1 for the Windows tests of LibreVDDK (D-A007), applied by tests/nbdkit/build-windows.sh.
+
+SPDX-License-Identifier: BSD-3-Clause
+nbdkit is distributed under the BSD-3-Clause licence; these changes are under the same licence.
+
+- The VDDK plugin builds on Windows: it is no longer left out there, and it links nbdkit's replacement functions.
+- It packs the VDDK structures to 4 bytes on Windows, as VDDK's Windows header does.
+- It loads bin\vixDiskLib.dll or vixDiskLib.dll from libdir, and never re-executes nbdkit there: Windows finds
+  the DLLs a DLL needs in its folder when it is loaded by its full path.
+- The Windows replacement of open_memstream keeps its list of open streams under a lock. Every nbdkit_debug call
+  opens one, and several threads log at once, so without the lock the list broke and an assertion stopped nbdkit.
+
+diff --git a/common/replacements/open_memstream.c b/common/replacements/open_memstream.c
+index 2185ef8..e77e481 100644
+--- a/common/replacements/open_memstream.c
++++ b/common/replacements/open_memstream.c
+@@ -65,6 +65,11 @@ struct file_to_memstream {
+ DEFINE_VECTOR_TYPE (file_vector, struct file_to_memstream);
+ static file_vector files = empty_vector;
+ 
++/* Several threads open and close streams at once, for example every
++ * nbdkit_debug call, so the list of open streams has a lock.
++ */
++static SRWLOCK files_lock = SRWLOCK_INIT;
++
+ FILE *
+ open_memstream (char **ptr, size_t *size)
+ {
+@@ -88,10 +93,13 @@ open_memstream (char **ptr, size_t *size)
+   f2m.fp = fp;
+   f2m.ptr = ptr;
+   f2m.size = size;
++  AcquireSRWLockExclusive (&files_lock);
+   if (file_vector_append (&files, f2m) == -1) {
++    ReleaseSRWLockExclusive (&files_lock);
+     fclose (fp);
+     return NULL;
+   }
++  ReleaseSRWLockExclusive (&files_lock);
+ 
+   return fp;
+ }
+@@ -102,14 +110,20 @@ close_memstream (FILE *fp)
+   size_t i;
+   int c, r;
+   string content = empty_vector;
+-  struct file_to_memstream *f2m;
++  struct file_to_memstream copy, *f2m = &copy;
+ 
++  /* Take this stream's entry out of the list, so that the list can
++   * change while the file is read back.
++   */
++  AcquireSRWLockExclusive (&files_lock);
+   for (i = 0; i < files.len; ++i) {
+     if (files.ptr[i].fp == fp)
+       break;
+   }
+   assert (i < files.len);
+-  f2m = &files.ptr[i];
++  copy = files.ptr[i];
++  file_vector_remove (&files, i);
++  ReleaseSRWLockExclusive (&files_lock);
+ 
+   /* Read the file back into memory. */
+   rewind (fp);
+@@ -119,7 +133,6 @@ close_memstream (FILE *fp)
+       fclose (fp);
+       unlink (f2m->tmpname);
+       free (content.ptr);
+-      file_vector_remove (&files, i);
+       return -1;
+     }
+   }
+@@ -132,14 +145,12 @@ close_memstream (FILE *fp)
+   unlink (f2m->tmpname);
+   if (r == EOF) {
+     free (content.ptr);
+-    file_vector_remove (&files, i);
+     return -1;
+   }
+ 
+   /* Pass the buffer to the user.  User will free it. */
+-  *(files.ptr[i].ptr) = content.ptr;
+-  *(files.ptr[i].size) = content.len - 1;
+-  file_vector_remove (&files, i);
++  *(f2m->ptr) = content.ptr;
++  *(f2m->size) = content.len - 1;
+   return 0;
+ }
+ 
+diff --git a/plugins/vddk/Makefile.am b/plugins/vddk/Makefile.am
+index 5fbe5dc..6a49f62 100644
+--- a/plugins/vddk/Makefile.am
++++ b/plugins/vddk/Makefile.am
+@@ -37,8 +37,6 @@ EXTRA_DIST = \
+ 	$(NULL)
+ 
+ if HAVE_VDDK
+-# Windows VDDK likely works in a completely different way.
+-if !IS_WINDOWS
+ 
+ plugin_LTLIBRARIES = nbdkit-vddk-plugin.la
+ 
+@@ -64,6 +62,7 @@ nbdkit_vddk_plugin_la_CPPFLAGS = \
+ nbdkit_vddk_plugin_la_CFLAGS = $(WARNINGS_CFLAGS)
+ nbdkit_vddk_plugin_la_LIBADD = \
+ 	$(top_builddir)/common/utils/libutils.la \
++	$(top_builddir)/common/replacements/libcompat.la \
+ 	$(IMPORT_LIBRARY_ON_WINDOWS) \
+ 	$(DL_LIBS) \
+ 	$(NULL)
+@@ -89,5 +88,4 @@ nbdkit-vddk-plugin.1: nbdkit-vddk-plugin.pod \
+ 
+ endif HAVE_POD
+ 
+-endif !IS_WINDOWS
+ endif HAVE_VDDK
+diff --git a/plugins/vddk/reexec.c b/plugins/vddk/reexec.c
+index 57b3c3d..ff41361 100644
+--- a/plugins/vddk/reexec.c
++++ b/plugins/vddk/reexec.c
+@@ -32,6 +32,38 @@
+ 
+ #include <config.h>
+ 
++#ifdef WIN32
++
++/* Windows finds the DLLs a DLL needs in its folder when it is loaded
++ * by its full path, so the plugin never re-executes nbdkit there.
++ */
++#include <stdio.h>
++#include <stdlib.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++#include <nbdkit-plugin.h>
++
++#include "vddk.h"
++
++bool noreexec = false;
++char *reexeced = NULL;
++
++void
++reexec_if_needed (const char *prepend)
++{
++  (void) prepend;
++}
++
++int
++restore_ld_library_path (void)
++{
++  return 0;
++}
++
++#else /* !WIN32 */
++
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <stdbool.h>
+@@ -242,3 +274,5 @@ restore_ld_library_path (void)
+ 
+   return 0;
+ }
++
++#endif /* !WIN32 */
+diff --git a/plugins/vddk/vddk-structs.h b/plugins/vddk/vddk-structs.h
+index 666319d..c1c92e9 100644
+--- a/plugins/vddk/vddk-structs.h
++++ b/plugins/vddk/vddk-structs.h
+@@ -41,6 +41,11 @@
+ #include <stdarg.h>
+ #include <stdint.h>
+ 
++/* On Windows VDDK packs its structures to 4 bytes, and long has 4 bytes. */
++#ifdef WIN32
++#pragma pack(push, 4)
++#endif
++
+ typedef uint64_t VixError;
+ #define VIX_OK 0
+ #define VIX_E_FAIL 1
+@@ -181,4 +186,8 @@ typedef struct {
+   uint32_t physicalSectorSize;
+ } VixDiskLibCreateParams;
+ 
++#ifdef WIN32
++#pragma pack(pop)
++#endif
++
+ #endif /* NBDKIT_VDDK_STRUCTS_H */
+diff --git a/plugins/vddk/vddk.c b/plugins/vddk/vddk.c
+index 6c667dc..cbc4dc6 100644
+--- a/plugins/vddk/vddk.c
++++ b/plugins/vddk/vddk.c
+@@ -444,6 +444,13 @@ load_library (bool load_error_is_fatal)
+      * our testsuite is easier to write if we point libdir directly to
+      * a stub .so.
+      */
++#ifdef WIN32
++    /* On Windows the DLL is in bin, and its name carries no version:
++     * 8 is the generation of the interface the plugin uses.
++     */
++    { "bin/vixDiskLib.dll",       8 },
++    { "vixDiskLib.dll",           8 },
++#else
+     { "lib64/libvixDiskLib.so.9", 9 },
+     { "libvixDiskLib.so.9",       9 },
+     { "lib64/libvixDiskLib.so.8", 8 },
+@@ -452,6 +459,7 @@ load_library (bool load_error_is_fatal)
+     { "libvixDiskLib.so.7",       7 },
+     { "lib64/libvixDiskLib.so.6", 6 },
+     { "libvixDiskLib.so.6",       6 },
++#endif
+     { NULL }
+   };
+   size_t i;
+--- a/plugins/vddk/Makefile.in
++++ b/plugins/vddk/Makefile.in
+@@ -152,10 +152,10 @@
+ POST_UNINSTALL = :
+ build_triplet = @build@
+ host_triplet = @host@
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@@USE_LINKER_SCRIPT_TRUE@am__append_1 = \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@@USE_LINKER_SCRIPT_TRUE@	-Wl,--version-script=$(top_srcdir)/plugins/plugins.syms
++@HAVE_VDDK_TRUE@@USE_LINKER_SCRIPT_TRUE@am__append_1 = \
++@HAVE_VDDK_TRUE@@USE_LINKER_SCRIPT_TRUE@	-Wl,--version-script=$(top_srcdir)/plugins/plugins.syms
+ 
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@am__append_2 = $(man_MANS)
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@am__append_2 = $(man_MANS)
+ subdir = plugins/vddk
+ ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
+ am__aclocal_m4_deps = $(top_srcdir)/m4/ax_pthread.m4 \
+@@ -199,20 +199,21 @@
+ am__installdirs = "$(DESTDIR)$(plugindir)" "$(DESTDIR)$(man1dir)"
+ LTLIBRARIES = $(plugin_LTLIBRARIES)
+ am__DEPENDENCIES_1 =
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_DEPENDENCIES = $(top_builddir)/common/utils/libutils.la \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(am__DEPENDENCIES_1) \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(am__DEPENDENCIES_1) \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(am__DEPENDENCIES_1)
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_DEPENDENCIES = $(top_builddir)/common/utils/libutils.la \
++@HAVE_VDDK_TRUE@	$(top_builddir)/common/replacements/libcompat.la \
++@HAVE_VDDK_TRUE@	$(am__DEPENDENCIES_1) \
++@HAVE_VDDK_TRUE@	$(am__DEPENDENCIES_1) \
++@HAVE_VDDK_TRUE@	$(am__DEPENDENCIES_1)
+ am__nbdkit_vddk_plugin_la_SOURCES_DIST = vddk.c vddk.h reexec.c \
+ 	stats.c utils.c vddk-structs.h vddk-stubs.h worker.c \
+ 	$(top_srcdir)/include/nbdkit-plugin.h
+ am__objects_1 =
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@am_nbdkit_vddk_plugin_la_OBJECTS = nbdkit_vddk_plugin_la-vddk.lo \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	nbdkit_vddk_plugin_la-reexec.lo \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	nbdkit_vddk_plugin_la-stats.lo \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	nbdkit_vddk_plugin_la-utils.lo \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	nbdkit_vddk_plugin_la-worker.lo \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(am__objects_1)
++@HAVE_VDDK_TRUE@am_nbdkit_vddk_plugin_la_OBJECTS = nbdkit_vddk_plugin_la-vddk.lo \
++@HAVE_VDDK_TRUE@	nbdkit_vddk_plugin_la-reexec.lo \
++@HAVE_VDDK_TRUE@	nbdkit_vddk_plugin_la-stats.lo \
++@HAVE_VDDK_TRUE@	nbdkit_vddk_plugin_la-utils.lo \
++@HAVE_VDDK_TRUE@	nbdkit_vddk_plugin_la-worker.lo \
++@HAVE_VDDK_TRUE@	$(am__objects_1)
+ nbdkit_vddk_plugin_la_OBJECTS = $(am_nbdkit_vddk_plugin_la_OBJECTS)
+ AM_V_lt = $(am__v_lt_@AM_V@)
+ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
+@@ -222,8 +223,8 @@
+ 	$(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=link $(CCLD) \
+ 	$(nbdkit_vddk_plugin_la_CFLAGS) $(CFLAGS) \
+ 	$(nbdkit_vddk_plugin_la_LDFLAGS) $(LDFLAGS) -o $@
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@am_nbdkit_vddk_plugin_la_rpath =  \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-rpath $(plugindir)
++@HAVE_VDDK_TRUE@am_nbdkit_vddk_plugin_la_rpath =  \
++@HAVE_VDDK_TRUE@	-rpath $(plugindir)
+ AM_V_P = $(am__v_P_@AM_V@)
+ am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
+ am__v_P_0 = false
+@@ -553,40 +554,41 @@
+ 
+ 
+ # Windows VDDK likely works in a completely different way.
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@plugin_LTLIBRARIES = nbdkit-vddk-plugin.la
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_SOURCES = \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	vddk.c \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	vddk.h \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	reexec.c \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	stats.c \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	utils.c \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	vddk-structs.h \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	vddk-stubs.h \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	worker.c \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(top_srcdir)/include/nbdkit-plugin.h \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(NULL)
+-
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_CPPFLAGS = \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-I$(top_srcdir)/include \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-I$(top_builddir)/include \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-I$(top_srcdir)/common/include \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-I$(top_srcdir)/common/utils \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-DVDDK_LIBDIR=\"$(libdir)/vmware-vix-disklib\" \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(NULL)
+-
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_CFLAGS = $(WARNINGS_CFLAGS)
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_LIBADD = \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(top_builddir)/common/utils/libutils.la \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(IMPORT_LIBRARY_ON_WINDOWS) \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(DL_LIBS) \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(NULL)
+-
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit_vddk_plugin_la_LDFLAGS =  \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-module -avoid-version \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	-shared \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(NO_UNDEFINED_ON_WINDOWS) \
+-@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(NULL) $(am__append_1)
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@man_MANS = nbdkit-vddk-plugin.1
++@HAVE_VDDK_TRUE@plugin_LTLIBRARIES = nbdkit-vddk-plugin.la
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_SOURCES = \
++@HAVE_VDDK_TRUE@	vddk.c \
++@HAVE_VDDK_TRUE@	vddk.h \
++@HAVE_VDDK_TRUE@	reexec.c \
++@HAVE_VDDK_TRUE@	stats.c \
++@HAVE_VDDK_TRUE@	utils.c \
++@HAVE_VDDK_TRUE@	vddk-structs.h \
++@HAVE_VDDK_TRUE@	vddk-stubs.h \
++@HAVE_VDDK_TRUE@	worker.c \
++@HAVE_VDDK_TRUE@	$(top_srcdir)/include/nbdkit-plugin.h \
++@HAVE_VDDK_TRUE@	$(NULL)
++
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_CPPFLAGS = \
++@HAVE_VDDK_TRUE@	-I$(top_srcdir)/include \
++@HAVE_VDDK_TRUE@	-I$(top_builddir)/include \
++@HAVE_VDDK_TRUE@	-I$(top_srcdir)/common/include \
++@HAVE_VDDK_TRUE@	-I$(top_srcdir)/common/utils \
++@HAVE_VDDK_TRUE@	-DVDDK_LIBDIR=\"$(libdir)/vmware-vix-disklib\" \
++@HAVE_VDDK_TRUE@	$(NULL)
++
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_CFLAGS = $(WARNINGS_CFLAGS)
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_LIBADD = \
++@HAVE_VDDK_TRUE@	$(top_builddir)/common/utils/libutils.la \
++@HAVE_VDDK_TRUE@	$(top_builddir)/common/replacements/libcompat.la \
++@HAVE_VDDK_TRUE@	$(IMPORT_LIBRARY_ON_WINDOWS) \
++@HAVE_VDDK_TRUE@	$(DL_LIBS) \
++@HAVE_VDDK_TRUE@	$(NULL)
++
++@HAVE_VDDK_TRUE@nbdkit_vddk_plugin_la_LDFLAGS =  \
++@HAVE_VDDK_TRUE@	-module -avoid-version \
++@HAVE_VDDK_TRUE@	-shared \
++@HAVE_VDDK_TRUE@	$(NO_UNDEFINED_ON_WINDOWS) \
++@HAVE_VDDK_TRUE@	$(NULL) $(am__append_1)
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@man_MANS = nbdkit-vddk-plugin.1
+ all: all-am
+ 
+ .SUFFIXES:
+@@ -1006,12 +1008,12 @@
+ .PRECIOUS: Makefile
+ 
+ 
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@nbdkit-vddk-plugin.1: nbdkit-vddk-plugin.pod \
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@		$(top_builddir)/podwrapper.pl
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	$(PODWRAPPER) --section=1 --man $@ \
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	    --insert $(top_srcdir)/docs/magic-parameter.txt:__IS_MAGIC__ \
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	    --html $(top_builddir)/html/$@.html \
+-@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@@IS_WINDOWS_FALSE@	    $<
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@nbdkit-vddk-plugin.1: nbdkit-vddk-plugin.pod \
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@		$(top_builddir)/podwrapper.pl
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@	$(PODWRAPPER) --section=1 --man $@ \
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@	    --insert $(top_srcdir)/docs/magic-parameter.txt:__IS_MAGIC__ \
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@	    --html $(top_builddir)/html/$@.html \
++@HAVE_POD_TRUE@@HAVE_VDDK_TRUE@	    $<
+ 
+ # Tell versions [3.59,3.63) of GNU make to not export all variables.
+ # Otherwise a system limit (for SysV at least) may be exceeded.

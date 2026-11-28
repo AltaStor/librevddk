@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,7 +24,6 @@ import (
 	"github.com/openvddk/openvddk/internal/handles"
 	"github.com/openvddk/openvddk/internal/hotadd"
 	"github.com/openvddk/openvddk/internal/lifecycle"
-	"github.com/openvddk/openvddk/internal/linuxdev"
 	"github.com/openvddk/openvddk/internal/logx"
 	"github.com/openvddk/openvddk/internal/nfc"
 	"github.com/openvddk/openvddk/internal/readahead"
@@ -59,9 +57,11 @@ const (
 )
 
 // The listed transports and the default order, VMware's without file and
-// san: hotadd:nbdssl:nbd (D-0039).
+// san: hotadd:nbdssl:nbd (D-0039); nbdssl:nbd where HotAdd is not built (D-A007).
 func init() {
-	transport.Register(transport.HotAdd)
+	if hotAddBuilt {
+		transport.Register(transport.HotAdd)
+	}
 	transport.Register(transport.NBDSSL)
 	transport.Register(transport.NBD)
 }
@@ -259,11 +259,6 @@ func namesSAN(skipped []string) bool {
 	return false
 }
 
-// errNotVMwareVM: HotAdd cannot work because this machine is not a VMware
-// virtual machine; Open goes on to the next listed transport, and when
-// none is left the reference answers VIX_E_FAIL (NBD-0021).
-var errNotVMwareVM = errors.New("HotAdd works only from a VMware virtual machine; this machine is not one")
-
 // errHotAddNeedsVCenter: on a connection to an ESXi host (no vCenter) HotAdd
 // is not used; Open goes on to the next listed transport, and when none is
 // left it fails with VIX_E_FILE_ACCESS_ERROR, the answer for "no transport
@@ -287,7 +282,7 @@ func (e hotAddSkip) Is(target error) bool { return target == hotadd.ErrUnavailab
 // lines per disk). As the last listed transport it stays a warning; every
 // other failure is a warning.
 func logTransportFailure(m transport.Mode, err error, next []transport.Mode) {
-	skip := m == transport.HotAdd && (errors.Is(err, errNotVMwareVM) || errors.Is(err, errHotAddNeedsVCenter))
+	skip := m == transport.HotAdd && (errors.Is(err, errHotAddNotHere) || errors.Is(err, errHotAddNeedsVCenter))
 	switch {
 	case skip && len(next) > 0:
 		logx.OpenEx.Infof("%v. Trying the next listed transport: %s.", err, next[0])
@@ -298,12 +293,9 @@ func logTransportFailure(m transport.Mode, err error, next []transport.Mode) {
 	}
 }
 
-// onVMwareVM reports whether this machine is a VMware virtual machine, from
-// the firmware's system vendor (DMI). A variable for tests.
-var onVMwareVM = func() bool {
-	b, err := os.ReadFile("/sys/class/dmi/id/sys_vendor")
-	return err == nil && strings.Contains(string(b), "VMware")
-}
+// hotAddHere reports whether HotAdd can run on this machine: it is built for this system, and the machine is a
+// VMware virtual machine.
+func hotAddHere() bool { return hotAddBuilt && onVMwareVM() }
 
 // Connect is ConnectList with an empty string standing for no list.
 func Connect(p Params, readOnly bool, snapshot, modes string) (uint64, error) {
@@ -349,10 +341,11 @@ func ConnectList(p Params, readOnly bool, snapshot, modes string, listed bool) (
 	// then refuses a list whose only transport is hotadd at ConnectEx
 	// ("No transport modes available to access disks"), except when the
 	// list also names san, which it takes as possible on such a machine
-	// and fails at Open (NBD-0021).
-	if !onVMwareVM() && !hasMode(ms, transport.NBDSSL) && !hasMode(ms, transport.NBD) && !namesSAN(skipped) {
+	// and fails at Open (NBD-0021). A build without HotAdd answers so on
+	// every machine (D-A007).
+	if !hotAddHere() && !hasMode(ms, transport.NBDSSL) && !hasMode(ms, transport.NBD) && !namesSAN(skipped) {
 		p.wipe()
-		return 0, codeErr(vix.EInvalidArg, "No transport modes available to access disks: hotadd needs a VMware virtual machine")
+		return 0, codeErr(vix.EInvalidArg, "No transport modes available to access disks: %s", noHotAddAtConnect)
 	}
 	c := &Connection{params: p, vm: vm, readOnly: readOnly, snapshot: snapshot, modes: ms, listed: listed, disks: map[uint64]*Disk{}, connected: time.Now()}
 	logx.ConnectEx.Infof("connection to %s, transports %v, snapshot %q, read-only %v", p.Server, ms, snapshot, readOnly)
@@ -360,7 +353,7 @@ func ConnectList(p Params, readOnly bool, snapshot, modes string, listed bool) (
 	// the connection could use: hotadd alone, or no list at all. With NBDSSL
 	// or NBD listed too, the reference connects and Open goes on to the next
 	// listed transport, as here (HOTADD-0014, D-0039, NBD-0013).
-	if onVMwareVM() && hasMode(ms, transport.HotAdd) && (!listed || !(hasMode(ms, transport.NBDSSL) || hasMode(ms, transport.NBD))) {
+	if hotAddHere() && hasMode(ms, transport.HotAdd) && (!listed || !(hasMode(ms, transport.NBDSSL) || hasMode(ms, transport.NBD))) {
 		if err := checkHotAddProxy(c); err != nil {
 			logx.ConnectEx.Warnf("No transport modes available to access disks: %v", err)
 			c.logout()
@@ -420,7 +413,7 @@ var checkHotAddProxy = func(c *Connection) error {
 		logx.ConnectEx.Infof("sign-in failed, reported at Open: %v", err)
 		return nil
 	}
-	uuid, vms, err := hotadd.ProxyCandidates(ctx, vsphere.Platform{S: sess}, hotadd.SystemHost{H: linuxdev.System})
+	uuid, vms, err := hotadd.ProxyCandidates(ctx, vsphere.Platform{S: sess}, localHost())
 	if err != nil {
 		logx.ConnectEx.Infof("HotAdd proxy check left to Open: %v", err)
 		return nil
@@ -635,8 +628,8 @@ func open(ch uint64, path string, flags uint32) (uint64, error) {
 		switch m {
 		case transport.HotAdd:
 			switch {
-			case !onVMwareVM():
-				err = errNotVMwareVM
+			case !hotAddHere():
+				err = errHotAddNotHere
 			case sess.IsESXi():
 				err = errHotAddNeedsVCenter
 			default:
@@ -694,7 +687,7 @@ func open(ch uint64, path string, flags uint32) (uint64, error) {
 		if m != transport.HotAdd {
 			return 0, vix.New(nbdOpenCode(err), "Open", err)
 		}
-		if !errors.Is(err, hotadd.ErrUnavailable) && !errors.Is(err, hotadd.ErrUnsupported) && !errors.Is(err, errNotVMwareVM) {
+		if !errors.Is(err, hotadd.ErrUnavailable) && !errors.Is(err, hotadd.ErrUnsupported) && !errors.Is(err, errHotAddNotHere) {
 			break
 		}
 	}
@@ -724,10 +717,7 @@ func open(ch uint64, path string, flags uint32) (uint64, error) {
 
 func openHotAdd(ctx context.Context, c *Connection, sess *vsphere.Session, det vsphere.DiskDetails, path string, flags uint32, t *steptime.Timer) (*Disk, error) {
 	cfg := lifecycle.Global.Config()
-	dir := "/var/lib/openvix/hotadd"
-	if v, ok := cfg.Get("OpenVDDK.hotadd.journalDir"); ok && v != "" {
-		dir = v
-	}
+	dir := journalDir(cfg)
 	j, err := hotadd.OpenJournal(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%w: journal %s: %v", hotadd.ErrUnavailable, dir, err)
@@ -749,7 +739,7 @@ func openHotAdd(ctx context.Context, c *Connection, sess *vsphere.Session, det v
 		}
 		t.Mark("space")
 	}
-	att, err := hotadd.Open(ctx, vsphere.Platform{S: sess}, hotadd.SystemHost{H: linuxdev.System}, det.SourceDisk, hotadd.Options{
+	att, err := hotadd.Open(ctx, vsphere.Platform{S: sess}, localHost(), det.SourceDisk, hotadd.Options{
 		Journal:           j,
 		EnforceHostSafety: enforce,
 		Direct:            flags&FlagUnbuffered != 0,
@@ -943,7 +933,7 @@ func (d *Disk) finishAfterSignIn() error {
 		return err
 	}
 	rec := d.att.Record()
-	return hotadd.RecoverID(ctx, vsphere.Platform{S: sess}, hotadd.SystemHost{H: linuxdev.System},
+	return hotadd.RecoverID(ctx, vsphere.Platform{S: sess}, localHost(),
 		hotadd.Options{Journal: j, Logf: logx.Close.Infof}, rec.ID)
 }
 
@@ -952,7 +942,7 @@ func journalDir(cfg *config.Config) string {
 	if v, ok := cfg.Get("OpenVDDK.hotadd.journalDir"); ok && v != "" {
 		return v
 	}
-	return "/var/lib/openvix/hotadd"
+	return defaultJournalDir
 }
 
 func getDisk(h uint64, op string) (*Disk, error) {

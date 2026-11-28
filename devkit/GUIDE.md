@@ -130,6 +130,37 @@ LibreVDDK report none. A program built against VDDK 7.0.3 was run this way,
 through a `libvixDiskLib.so.7.0.3` link, and nbdkit through a
 `libvixDiskLib.so.7` link alone (NBD-0017).
 
+### Windows
+
+The Windows developer kit, `librevddk-devkit-<version>-<commit>-windows-x64.zip`, has the same headers in
+`include\`, the DLL in `bin\vixDiskLib.dll`, and in `lib\` the import library `vixDiskLib.lib` and the module
+definition file `vixDiskLib.def` it is made from (D-A007).
+
+- **Linking.** Link with `lib\vixDiskLib.lib`, as with VMware's import library; the program then binds every
+  function by name. With mingw-w64:
+
+  ```sh
+  x86_64-w64-mingw32ucrt-gcc -std=gnu11 -I KIT/include -o myprog.exe myprog.c KIT/lib/vixDiskLib.lib
+  ```
+
+  The examples build with `make WINDOWS=1 CC=x86_64-w64-mingw32ucrt-gcc` in `examples\`; the kit's build checks
+  that they build against the kit alone and need only `vixDiskLib.dll` and Windows. The import library is made
+  by GNU dlltool. MSVC's `lib.exe /def:vixDiskLib.def /machine:x64 /out:vixDiskLib.lib` makes one from the same
+  file; the project tests only the kit's own.
+- **Layout.** On Windows the header packs its structures to 4 bytes, as VMware's Windows header does, and
+  `long` has 4 bytes: `VixDiskLibConnectParams` has 116 bytes, and the blocks of a `VixDiskLibBlockList` start
+  at offset 4. Do not compile against the header with other packing.
+- **Paths.** Pass local paths, such as the configuration file for `InitEx`, as UTF-8, as VMware's library
+  expects them: VDDK 9.1 for Windows ends the process on a path whose bytes are not UTF-8, and LibreVDDK does not
+  find such a file (ABI-A002). `main`'s `argv` is in the ANSI code page; convert it, or take the arguments with
+  `GetCommandLineW` and `WideCharToMultiByte(CP_UTF8, ...)`.
+- **Functions.** Only the 43 public functions of VDDK 8.0.3 are exported. A program that imports any other
+  function of VMware's DLL does not start with this one; look such a function up with `GetProcAddress`, which
+  returns NULL here, if the program should run with both.
+- **At run time.** The program finds `vixDiskLib.dll` in its own folder, on `PATH`, or where it loads it from
+  with `LoadLibrary`. The DLL needs only Windows: no Visual C++ runtime and no other DLL of its own. It stays
+  loaded once loaded, and the Go runtime inside it starts at load, so there is no fork rule on Windows.
+
 ## 2. The life of a program
 
 ```text

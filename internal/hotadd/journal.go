@@ -14,10 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // RecordVersion is the journal schema version. Readers accept unknown
@@ -115,11 +112,8 @@ func OpenJournal(dir string) (*Journal, error) {
 	if st.Mode()&os.ModeSymlink != 0 || !st.IsDir() {
 		return nil, fmt.Errorf("journal %s is not a directory", dir)
 	}
-	if st.Mode().Perm()&0o022 != 0 {
-		return nil, fmt.Errorf("journal %s is writable by group or others", dir)
-	}
-	if sys, ok := st.Sys().(*syscall.Stat_t); ok && int(sys.Uid) != os.Geteuid() {
-		return nil, fmt.Errorf("journal %s is owned by uid %d, not %d", dir, sys.Uid, os.Geteuid())
+	if err := privateJournal(dir, st); err != nil {
+		return nil, err
 	}
 	return &Journal{dir: dir}, nil
 }
@@ -161,22 +155,6 @@ func (j *Journal) Begin(rec Record) (*Entry, error) {
 		return nil, err
 	}
 	return e, nil
-}
-
-func (j *Journal) lockFile(id string, nonblock bool) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(j.dir, id+".lock"), os.O_RDWR|os.O_CREATE|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	how := unix.LOCK_EX
-	if nonblock {
-		how |= unix.LOCK_NB
-	}
-	if err := unix.Flock(int(f.Fd()), how); err != nil {
-		f.Close()
-		return nil, err
-	}
-	return f, nil
 }
 
 // Save durably writes the record.
@@ -240,7 +218,7 @@ func (j *Journal) Orphans() ([]*Entry, []error) {
 		id := strings.TrimSuffix(filepath.Base(name), ".json")
 		lock, err := j.lockFile(id, true)
 		if err != nil {
-			if !errors.Is(err, unix.EWOULDBLOCK) {
+			if !heldElsewhere(err) {
 				errs = append(errs, fmt.Errorf("journal %s: lock: %w", id, err))
 			}
 			continue

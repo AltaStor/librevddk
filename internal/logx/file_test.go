@@ -110,10 +110,7 @@ func TestNoCallbacksOwnFile(t *testing.T) {
 		filepath.Base(path) != "openvddk-"+strconv.Itoa(os.Getpid())+".log" {
 		t.Fatalf("own file at %q", path)
 	}
-	fi, err := os.Stat(filepath.Dir(path))
-	if err != nil || fi.Mode().Perm() != 0o700 {
-		t.Fatalf("directory mode %v, %v", fi.Mode(), err)
-	}
+	assertPrivate(t, filepath.Dir(path))
 	text := readAll(t, path)
 	line := regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z LOG banner$`)
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
@@ -175,10 +172,7 @@ func TestNoFileOutsideInitExit(t *testing.T) {
 func TestOwnDirectoryMustBePrivate(t *testing.T) {
 	fakeCallbacks(t)
 	dir := ownDir(t, "")
-	if err := os.Mkdir(filepath.Join(dir, "openvddk-"+userName()), 0o777); err != nil {
-		t.Fatal(err)
-	}
-	os.Chmod(filepath.Join(dir, "openvddk-"+userName()), 0o777)
+	makeShared(t, filepath.Join(dir, "openvddk-"+userName()))
 	Infof("banner")
 	if OwnFile() != "" {
 		t.Fatalf("own file created in a shared directory: %s", OwnFile())

@@ -1,0 +1,58 @@
+# Copyright 2026 Norvitex OU (AltaStor.com)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Build environment for the Windows library, vixDiskLib.dll (D-A007).
+#
+# The DLL is cross-built here with mingw-w64 GCC for the Universal C Runtime, the runtime of VMware's DLL.
+# Every input is pinned: the base image by digest, the Debian archive by snapshot date, the toolchain packages by
+# version and the Go toolchain by SHA-256, the same Go as in the Linux build image.
+# The resulting image ID and its package manifest are recorded by run.sh and make env-report-windows.
+
+FROM docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+ARG SNAPSHOT=20261120T000000Z
+ARG MINGW_GCC=14.2.0-19+27+b1
+ARG MINGW_BINUTILS=2.44-3+12+b1
+ARG MINGW_CRT=12.0.0-5
+ARG GO_VERSION=1.26.8
+ARG GO_SHA256=d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b
+
+# The archive as it was on the snapshot date; its Release files are signed and checked as usual.
+RUN rm -f /etc/apt/sources.list.d/* \
+    && printf '%s\n' \
+       'Types: deb' \
+       "URIs: http://snapshot.debian.org/archive/debian/${SNAPSHOT}" \
+       'Suites: trixie trixie-updates' \
+       'Components: main' \
+       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+       '' \
+       'Types: deb' \
+       "URIs: http://snapshot.debian.org/archive/debian-security/${SNAPSHOT}" \
+       'Suites: trixie-security' \
+       'Components: main' \
+       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+       > /etc/apt/sources.list.d/snapshot.sources \
+    && apt-get -o Acquire::Check-Valid-Until=false update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        gcc-mingw-w64-ucrt64="${MINGW_GCC}" \
+        gcc-mingw-w64-ucrt64-runtime="${MINGW_GCC}" \
+        binutils-mingw-w64-ucrt64="${MINGW_BINUTILS}" \
+        mingw-w64-ucrt64-dev="${MINGW_CRT}" \
+        mingw-w64-common="${MINGW_CRT}" \
+        make diffutils findutils file git ca-certificates curl xz-utils \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL -o /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
+    && echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - \
+    && tar -C /usr/local -xzf /tmp/go.tgz \
+    && rm -f /tmp/go.tgz
+
+ENV PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    GOTOOLCHAIN=local \
+    GOPROXY=off \
+    GOSUMDB=off \
+    GOAMD64=v1 \
+    LC_ALL=C
+
+WORKDIR /src

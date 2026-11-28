@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -80,6 +81,7 @@ func TestAccessOnVCenterNotRemoteObject(t *testing.T) {
 // the only listed transport, Open fails with VIX_E_FILE_ACCESS_ERROR and
 // says why, before anything is attached.
 func TestHotAddSkippedOnESXi(t *testing.T) {
+	needHotAdd(t)
 	saved, savedVM := checkHotAddProxy, onVMwareVM
 	defer func() { checkHotAddProxy, onVMwareVM = saved, savedVM }()
 	onVMwareVM = func() bool { return true } // a worker VM

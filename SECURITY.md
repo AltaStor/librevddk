@@ -134,6 +134,14 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
   functions; the Go runtime is not exported.
 - **Hardening:** `BIND_NOW`, RELRO, a non-executable stack, no TEXTREL, no
   RPATH. These are checked by `make abi-gate`.
+- **Windows (D-A007):** `vixDiskLib.dll` exports the 43 public functions by
+  name and nothing else, imports only `KERNEL32.dll` and the Universal C
+  Runtime, and asks for ASLR, high-entropy ASLR and DEP; `make pe-gate`
+  checks all of it. The library's own log folder under `%TEMP%` is created
+  with access for the user, SYSTEM and the Administrators only, and an
+  existing folder is used only when its owner is the user and its access list
+  admits no one else; a link in place of a log file is refused. HotAdd, and
+  with it the journal and the device layer, is not built for Windows.
 
 ## Threat model
 

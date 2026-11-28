@@ -6,10 +6,7 @@
 // VixDiskLib generation it is compatible with (CONTRACT.md sections 82, 86).
 package buildinfo
 
-import (
-	"os"
-	"strings"
-)
+import "strings"
 
 // Set at link time by the Makefile (-X): Version from the VERSION file, in the form YY.MM.DD.
 // A build outside the Makefile, such as go test, reports "dev".
@@ -37,15 +34,11 @@ func UserAgent() string {
 	return ua
 }
 
-// program is the consumer's program name as the kernel reports it, with
+// program is the consumer's program name as the system reports it, with
 // characters outside a conservative set removed so it is safe in a header.
 func program() string {
-	b, err := os.ReadFile("/proc/self/comm")
-	if err != nil {
-		return ""
-	}
 	var out []rune
-	for _, r := range strings.TrimSpace(string(b)) {
+	for _, r := range strings.TrimSpace(processName()) {
 		if r == '-' || r == '_' || r == '.' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
 			out = append(out, r)
 		}

@@ -1,11 +1,16 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
 /*
  * Independently authored declarations of the VixDiskLib C ABI, generation 8
  * (reference: VDDK 8.0.3 build 23950268, Linux x86-64, LP64).
+ *
+ * On Windows x86-64 the structures are packed to 4 bytes and long has 4
+ * bytes, as in the reference's Windows build (D-A007); the Windows layout is
+ * pinned by the same assertions and by abi/vddk-8.0.3-win64/layout.json.
  *
  * Only interface facts required for binary interoperability are reproduced:
  * identifiers, scalar widths, field order, numeric constants and calling
@@ -23,6 +28,10 @@
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#ifdef _WIN32
+#pragma pack(push, 4)
 #endif
 
 /* ---- scalar types ------------------------------------------------------ */
@@ -104,7 +113,7 @@ typedef struct {
    VixDiskLibSectorType  capacity;
    uint32_t              logicalSectorSize;
    uint32_t              physicalSectorSize;
-} VixDiskLibCreateParams;                               /* 32 bytes */
+} VixDiskLibCreateParams;                               /* 32 bytes; 28 on Windows */
 
 typedef struct {
    char *id;
@@ -151,7 +160,7 @@ typedef struct {
       VixDiskLibDatastoreSpec      dsSpec;
    } spec;
    VixDiskLibSpecType specType;
-} VixDiskLibConnectParams;                              /* 128 bytes */
+} VixDiskLibConnectParams;                              /* 128 bytes; 116 on Windows */
 
 typedef struct {
    VixDiskLibGeometry    biosGeo;
@@ -173,7 +182,7 @@ typedef struct {
 typedef struct {
    uint32_t        numBlocks;
    VixDiskLibBlock blocks[1];                           /* variable length */
-} VixDiskLibBlockList;                                  /* 24-byte header+1 */
+} VixDiskLibBlockList;                                  /* 24-byte header+1; 20 on Windows */
 
 /* ---- opaque handles ----------------------------------------------------- */
 
@@ -300,6 +309,10 @@ VixError VixDiskLib_GetConnectParams(const VixDiskLibConnection connection,
                                      VixDiskLibConnectParams **connectParams);
 void VixDiskLib_FreeConnectParams(VixDiskLibConnectParams *connectParams);
 VixDiskLibConnectParams *VixDiskLib_AllocateConnectParams(void);
+
+#ifdef _WIN32
+#pragma pack(pop)
+#endif
 
 #ifdef __cplusplus
 }

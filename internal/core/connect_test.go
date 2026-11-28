@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -18,6 +19,7 @@ func connectParams() Params {
 // A shared BIOS UUID fails ConnectEx the way the reference does
 // (HOTADD-0014); any other outcome of the check leaves ConnectEx alone.
 func TestConnectRefusesSharedBIOSUUID(t *testing.T) {
+	needHotAdd(t)
 	saved, savedVM := checkHotAddProxy, onVMwareVM
 	defer func() { checkHotAddProxy, onVMwareVM = saved, savedVM }()
 	onVMwareVM = func() bool { return true } // a worker VM
@@ -46,6 +48,7 @@ func TestConnectRefusesSharedBIOSUUID(t *testing.T) {
 // listed transport (NBD-0013). No list at all is refused like hotadd alone,
 // as the reference refuses it.
 func TestConnectWithSharedBIOSUUIDAndOtherTransports(t *testing.T) {
+	needHotAdd(t)
 	saved, savedVM := checkHotAddProxy, onVMwareVM
 	defer func() { checkHotAddProxy, onVMwareVM = saved, savedVM }()
 	onVMwareVM = func() bool { return true } // a worker VM

@@ -1,5 +1,6 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -9,7 +10,9 @@
  * Built against this project's declarations in public CI. In the private
  * conformance environment it can also be built against the official
  * declarations (-DOVX_OFFICIAL_HEADER -I<ref>/include); both outputs must
- * equal abi/vddk-8.0.3/layout.json. Only numbers are recorded.
+ * equal abi/vddk-8.0.3/layout.json, and on Windows, built with mingw-w64
+ * against either header, abi/vddk-8.0.3-win64/layout.json (D-A007). Only
+ * numbers are recorded.
  */
 #include <stddef.h>
 #include <stdio.h>

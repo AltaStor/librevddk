@@ -17,6 +17,19 @@ LGPL-2.1-or-later), which is not distributed with LibreVDDK. Modules listed
 in go.sum but used only by tests (for example gopkg.in/yaml.v3, MIT and
 Apache-2.0) are not part of any binary build.
 
+The Windows library (vixDiskLib.dll) contains the same Go modules and, linked
+statically, start-up and helper objects of two parts of its build toolchain:
+
+| Component | Version | Licence |
+|---|---|---|
+| mingw-w64 runtime (mingw-w64-crt) | 12.0.0 | ZPL-2.1; some of its files are in the public domain |
+| libgcc | 14.2.0 | GPL-3.0-or-later WITH GCC-exception-3.1 |
+
+The GCC Runtime Library Exception permits distributing the libgcc objects
+under any terms as part of the DLL; the mingw-w64 runtime's notice and
+licence follow. The DLL uses Windows' Universal C Runtime, which is part of
+Windows and is not distributed with LibreVDDK.
+
 ------------------------------------------------------------------------
 Go standard library and runtime
 
@@ -116,3 +129,44 @@ github.com/vmware/govmomi
 Licensed under the Apache License, Version 2.0; the module carries the
 licence text (LICENSE.txt) and no NOTICE file. The text is identical to
 this project's LICENSE file.
+
+------------------------------------------------------------------------
+mingw-w64 runtime (in vixDiskLib.dll only)
+
+Copyright (c) 2009-2016 the mingw-w64 project
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+   1. Redistributions in source code must retain the accompanying
+      copyright notice, this list of conditions, and the following
+      disclaimer.
+   2. Redistributions in binary form must reproduce the accompanying
+      copyright notice, this list of conditions, and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+   3. Names of the copyright holders must not be used to endorse or
+      promote products derived from this software without prior
+      written permission from the copyright holders.
+   4. The right to distribute this software or to use it for any
+      purpose does not give you the right to use Servicemarks (sm) or
+      Trademarks (tm) of the copyright holders.  Use of them is
+      covered by separate agreement with the copyright holders.
+   5. If any files are modified, you must cause the modified files to
+      carry prominent notices stating that you changed the files and
+      the date of any change.
+
+Disclaimer
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

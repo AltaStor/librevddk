@@ -6,6 +6,8 @@ Claimed generation: **VixDiskLib 8.0.3**. Reference: `VMware-vix-disklib-8.0.3-2
 
 This library is not a complete VixDiskLib replacement. Only rows marked SUPPORTED are claimed; every other entry point fails explicitly with the error shown in its notes. Artifact: `libvixDiskLib.so.8.0.3` (SONAME `libvixDiskLib.so.8.0.3`), glibc floor GLIBC_2.28.
 
+On Windows the artifact is `vixDiskLib.dll`, which exports the same functions by name, with the same status. HotAdd is not built for Windows; where a function answers otherwise there, its notes say so (D-A007).
+
 ## Summary
 
 | Status | Functions |
@@ -82,6 +84,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Strings are borrowed for the call. Callbacks are retained until Exit or the next successful Init/InitEx and are invoked on the thread that produced the message.
 - Known differences: Client versions <= 8.0 accepted, newer refused with VIX_E_NOT_SUPPORTED, repeated/after-Exit initialization succeeds, unreadable configuration files are ignored: all as observed in the reference. libDir is ignored. VMware's vixDiskLib.nfcAio.Session.BufSizeIn64KB and BufCount are honoured (D-0048); every other key VMware documents is accepted, has no effect, and is named in a warning at InitEx. Log volume and wording differ.
+- Windows: The Go runtime starts when the DLL is loaded, and the DLL stays loaded after FreeLibrary. Client versions newer than 8.0 are refused as on Linux; VDDK 9.1 for Windows accepts 8.1, 8.3 and 9.0 (ABI-A001).
 
 ### `VixDiskLib_Init`
 
@@ -103,6 +106,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Static string owned by the library; never freed by the caller.
 - Known differences: NULL before initialization, as in the reference. After initialization lists the implemented transports (currently hotadd); the reference lists file:san:hotadd:nbdssl:nbd. san is never listed (unsupported by design).
+- Windows: Returns nbdssl:nbd: HotAdd is not built for Windows. VMware's DLL lists file:san:hotadd:nbdssl:nbd (ABI-A001).
 
 ### `VixDiskLib_GetErrorText`
 
@@ -144,6 +148,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Parameters are borrowed for the call; the connection is released with Disconnect.
 - Known differences: Before initialization: VIX_E_DISK_NOINIT, as in the reference. A NULL output pointer returns VIX_E_INVALID_ARG; the reference faults. User/password credentials only. Nothing remote is validated until Open, as in the reference (HOTADD-0002). Local (hosted-disk) connections are not supported.
+- Windows: The transports are NBDSSL and NBD.
 
 ### `VixDiskLib_ConnectEx`
 
@@ -151,6 +156,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Parameters are borrowed for the call; the connection is released with Disconnect.
 - Known differences: Before initialization: VIX_E_DISK_NOINIT, as in the reference. User/password credentials only; the thumbprint (SHA-1 or SHA-256) is enforced when given. With HotAdd requested it signs in and refuses a BIOS UUID shared by several VMs with VIX_E_INVALID_ARG, as the reference does (HOTADD-0014, D-0018); every other remote check (credentials, VM, snapshot) is reported by Open, as in the reference. The transport list is read as the reference reads it: exact names only; file, san and names it does not know are skipped; a list with nothing usable, an empty string included, fails here with VIX_E_INVALID_ARG, as in the reference; outside a VMware virtual machine HotAdd is not usable, so a list of only hotadd fails here too, as in the reference (NBD-0019, NBD-0021). Local connections are not supported. A read-write connection (readOnly FALSE) lets a disk be opened for writing once writes are switched on (D-A001).
+- Windows: Without a list the transports are NBDSSL and NBD. A list whose only transport is hotadd fails with VIX_E_INVALID_ARG ("No transport modes available to access disks"), as on a Linux machine that is not a VMware VM.
 
 ### `VixDiskLib_Disconnect`
 
@@ -179,6 +185,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Counters are written only on success.
 - Known differences: NULL parameters: VIX_E_INVALID_ARG with counters untouched, as in the reference. Recovers orphaned HotAdd transactions of this proxy from the journal (CONTRACT.md section 126.7) and reports cleaned and remaining counts.
+- Windows: Answers 0 cleaned and 0 remaining: there is no HotAdd journal on Windows.
 
 ### `VixDiskLib_Open`
 
@@ -186,6 +193,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: The disk handle is released with Close.
 - Known differences: Unknown connection: VIX_E_DISK_INVALID_CONNECTION, as in the reference. An open without VIXDISKLIB_FLAG_OPEN_READ_ONLY needs writes over the transport switched on outside the program (OpenVDDK.hotadd.write or OpenVDDK.nbd.write in the configuration file, or OPENVIX_HOTADD_WRITE or OPENVIX_NBD_WRITE; else 6), a read-write connection (else 3), a listed transport whose switch is on (else 6) and the current top file of a powered-off VM's disk with no snapshot named (else 13); it moves on only from a HotAdd that cannot run on this machine, never from NBDSSL to NBD (D-A001, D-A002, D-A003). Over HotAdd the disk is attached independent_persistent, where the reference attaches it persistent (HOTADD-A001); a thin disk or a delta is first checked against its datastore's free space, and a shortfall answers 8 when nothing writable follows HotAdd in the list (D-A004). The reference writes without a switch, also at snapshots and into a parent of a snapshot chain, and falls back between transports silently (HOTADD-A001). HotAdd needs a snapshot (or a powered-off VM) and refuses encrypted and physical-mode RDM source disks; an independent disk is not a disk of the VM (13, 1 with nbd alone), as in the reference; a virtual-mode RDM is read. No silent fallback: a missing snapshot is an error, where the reference silently uses NBD (HOTADD-0002). Signs in here if ConnectEx did not (HotAdd not requested, or the sign-in failed there); a rejected sign-in is not retried.
+- Windows: HotAdd is skipped for the next listed transport with one log line. Reads and writes over NBDSSL and NBD as on Linux, identical to VDDK 9.1 for Windows (NBD-A006).
 
 ### `VixDiskLib_Close`
 
@@ -260,6 +268,7 @@ The reference library also exports 3 further internal functions that no public d
 
 - Ownership: Returns C heap memory owned by the caller, released with FreeBlockList.
 - Known differences: Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL. Argument rules as observed in the reference (HOTADD-0002): chunk size a power of two from 128 to 131072 sectors, start and count chunk-aligned, at most 524288 chunks; a range crossing the end is clipped. For HotAdd the clipped range is reported as one allocated block, as in the reference.
+- Windows: The block list has the Windows layout, its blocks at offset 4; the blocks are those of VDDK 9.1 for Windows (NBD-A006).
 
 ### `VixDiskLib_FreeBlockList`
 

@@ -1,10 +1,11 @@
 // Copyright 2026 Norvitex OU (AltaStor.com)
 // SPDX-License-Identifier: Apache-2.0
 
+//go:build linux
+
 package linuxdev
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,10 +15,6 @@ import (
 )
 
 // A HotAdd-attached disk opened for writing (D-A003): the stricter open, the writes and the sync.
-
-// ErrWriteRefused reports a write the device does not accept: a read-only open, or a range that is not whole
-// logical blocks.
-var ErrWriteRefused = errors.New("write refused")
 
 // OpenWritable opens /dev/<d.Name> for writing (D-A003) after the same proof of identity as OpenVerified.
 // Writing needs more than reading (CONTRACT.md section 57): the disk must carry the expected disk ID (no
