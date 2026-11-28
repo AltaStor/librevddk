@@ -43,6 +43,21 @@ const (
 		"Copyright 2026 Norvitex OÜ (AltaStor.com), for LibreVDDK's changes"
 )
 
+// The C code a Windows build links statically: the start-up and helper objects of the mingw-w64 runtime and two
+// objects of libgcc, at the versions pinned in tools/container/Containerfile.win64 (D-A007).
+var windowsCRuntime = []spdxPackage{
+	{SPDXID: "SPDXRef-C-mingw-w64-crt", Name: "mingw-w64 runtime (mingw-w64-crt)", VersionInfo: "12.0.0",
+		Supplier: "Organization: the mingw-w64 project", DownloadLocation: "https://www.mingw-w64.org/",
+		LicenseConcluded: "ZPL-2.1", LicenseDeclared: "ZPL-2.1",
+		CopyrightText: "Copyright 2009-2016 the mingw-w64 project",
+		Comment:       "start-up and helper objects linked into the DLL; some of these files are in the public domain"},
+	{SPDXID: "SPDXRef-C-libgcc", Name: "libgcc", VersionInfo: "14.2.0",
+		Supplier: "Organization: the GCC project", DownloadLocation: "https://gcc.gnu.org/",
+		LicenseConcluded: "GPL-3.0-or-later WITH GCC-exception-3.1", LicenseDeclared: "GPL-3.0-or-later WITH GCC-exception-3.1",
+		CopyrightText: "Copyright Free Software Foundation, Inc.",
+		Comment:       "two objects linked into the DLL under the GCC Runtime Library Exception"},
+}
+
 // sbomBinary is one shipped file and the Go build information inside it.
 type sbomBinary struct {
 	Name string // file name in the release
@@ -188,7 +203,15 @@ func writeSBOM(w io.Writer, version, commit string, created time.Time, bins []sb
 			mods[m.Path] = m
 			d.Relationships = append(d.Relationships, spdxRelationship{id, "CONTAINS", spdxID("Module", m.Path)})
 		}
-		if strings.Contains(buildSettings(b.Info), "CGO_ENABLED=1") {
+		switch settings := buildSettings(b.Info); {
+		case !strings.Contains(settings, "CGO_ENABLED=1"):
+		case strings.Contains(settings, "GOOS=windows"):
+			// The DLL holds parts of the mingw-w64 runtime and of libgcc, and uses Windows' Universal C Runtime.
+			for _, c := range windowsCRuntime {
+				d.Relationships = append(d.Relationships, spdxRelationship{id, "CONTAINS", c.SPDXID})
+			}
+			d.Relationships = append(d.Relationships, spdxRelationship{id, "DEPENDS_ON", "SPDXRef-System-ucrt"})
+		default:
 			d.Relationships = append(d.Relationships, spdxRelationship{id, "DEPENDS_ON", "SPDXRef-System-glibc"})
 		}
 	}
@@ -222,15 +245,28 @@ func writeSBOM(w io.Writer, version, commit string, created time.Time, bins []sb
 		}
 		d.Packages = append(d.Packages, pkg)
 	}
+	related := map[string]bool{}
 	for _, r := range d.Relationships {
-		if r.RelatedSpdxElement == "SPDXRef-System-glibc" {
-			d.Packages = append(d.Packages, spdxPackage{
-				SPDXID: "SPDXRef-System-glibc", Name: "GNU C Library (glibc)", VersionInfo: "2.28 or newer",
-				DownloadLocation: "NOASSERTION", LicenseConcluded: "NOASSERTION", LicenseDeclared: "LGPL-2.1-or-later",
-				CopyrightText: "NOASSERTION", Comment: "linked dynamically; provided by the system, not shipped",
-			})
-			break
+		related[r.RelatedSpdxElement] = true
+	}
+	for _, c := range windowsCRuntime {
+		if related[c.SPDXID] {
+			d.Packages = append(d.Packages, c)
 		}
+	}
+	if related["SPDXRef-System-glibc"] {
+		d.Packages = append(d.Packages, spdxPackage{
+			SPDXID: "SPDXRef-System-glibc", Name: "GNU C Library (glibc)", VersionInfo: "2.28 or newer",
+			DownloadLocation: "NOASSERTION", LicenseConcluded: "NOASSERTION", LicenseDeclared: "LGPL-2.1-or-later",
+			CopyrightText: "NOASSERTION", Comment: "linked dynamically; provided by the system, not shipped",
+		})
+	}
+	if related["SPDXRef-System-ucrt"] {
+		d.Packages = append(d.Packages, spdxPackage{
+			SPDXID: "SPDXRef-System-ucrt", Name: "Universal C Runtime (api-ms-win-crt)", VersionInfo: "Windows 10 or newer",
+			DownloadLocation: "NOASSERTION", LicenseConcluded: "NOASSERTION", LicenseDeclared: "NOASSERTION",
+			CopyrightText: "NOASSERTION", Comment: "part of Windows; imported dynamically, not shipped",
+		})
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

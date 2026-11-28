@@ -20,6 +20,7 @@ it. Performance figures are not published.
 | [ABI-0001](ABI-0001-reference-elf-identity.md) | Reference ELF identity, symbol versions and layout |
 | [ABI-0002](ABI-0002-vddk-7.0.3-identity.md) | VDDK 7.0.3 compared with VDDK 8.0.3 |
 | [ABI-A001](ABI-A001-windows-exports-layout-offline.md) | VDDK on Windows: exports, binding, layout and offline behavior (D-A007) |
+| [ABI-A002](ABI-A002-windows-paths-and-hotadd-list.md) | VDDK on Windows: local paths and a HotAdd-only transport list (D-A007) |
 | [LIFE-0001](LIFE-0001-lifecycle.md) | Initialization lifecycle and pre-initialization behavior |
 | [ARG-0001](ARG-0001-argument-validation.md) | Argument validation, error text, connection parameters |
 | [HOTADD-0001](HOTADD-0001-reference-hotadd-vsphere7.md) | Reference HotAdd read on vSphere 7.0.3 |

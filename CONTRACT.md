@@ -2,13 +2,14 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.11.28.1  
+**LibreVDDK Document version:** 26.11.28.2  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
 **Primary implementation language:** Go, with C limited to the ABI boundary (§7)  
 **Source model:** Apache License 2.0 (§88, D-0043)  
 **Primary binary target:** Linux x86-64 ELF shared library `libvixDiskLib.so.8.0.3` (§8)  
+**Windows binary target:** Windows x64 DLL `vixDiskLib.dll` with the import library `vixDiskLib.lib`, NBDSSL and NBD (§8, D-A007)  
 **First transport:** HotAdd (§122)  
 **Primary conformance application:** a migration application that reads disks over HotAdd  
 **Primary reference implementation:** Broadcom/VMware VDDK 8.0.3 build 23950268  
@@ -227,6 +228,18 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   its checks and calls back from a library thread, and several write
   requests are in flight, up to `OpenVDDK.nbd.write.inFlight` (§131,
   D-A008).
+- LibreVDDK 26.11.28.2 — A Windows build, `vixDiskLib.dll` (D-A007):
+  - the DLL exports the 43 public functions of VDDK 8.0.3 by name and nothing
+    else, with the Windows layout of VMware's header; Windows leaves the
+    non-goals, HotAdd, SAN and the mount library on Windows join them (§6, §8,
+    §10);
+  - a PE gate (§9); the runtime starts at load and the DLL pins itself (§11.1);
+  - it is built in a second pinned container, and `make repro-windows` proves
+    it byte-identical (§81, §82);
+  - NBDSSL and NBD only, HotAdd not built (§122); VDDK 9.1 for Windows is the
+    reference for the Windows tests, which run on Windows lab hosts with
+    nbdkit's VDDK plugin and the project's consumers (§49, §124, §125);
+  - the Windows runtime and developer kits (§127, §129).
 
 ---
 
@@ -406,7 +419,8 @@ Performance gates are defined later.
 
 The following SHALL NOT be required for the first production release unless promoted by explicit project decision:
 
-- Windows DLL compatibility;
+- HotAdd, SAN and the mount library (`vixMntapi`) on Windows (D-A007);
+- 32-bit and ARM64 Windows;
 - macOS support;
 - byte-for-byte reproduction of VMware's ELF file;
 - identical machine code;
@@ -508,6 +522,25 @@ example nbdkit releases from before VDDK 8 support), provided it states that
 this is not a compatibility claim and that the library behaves as VDDK 8.0.3
 whatever name it is loaded by. The kits SHALL NOT ship such links (D-0047).
 
+## 8.1 Windows artifact (D-A007)
+
+The Windows artifact SHALL be `vixDiskLib.dll` for Windows x64, with the import
+library `vixDiskLib.lib`, built from the same source as the Linux library:
+
+- It SHALL export exactly the 43 public functions of VDDK 8.0.3, by name: none
+  of the reference's internal functions (D-0008), none of VDDK 9.x's
+  functions, no Go runtime symbol and no bridge function. The module
+  definition file `cabi/vixDiskLib.def` is the only list of exports, and the
+  import library is made from it.
+- Ordinals carry no meaning and SHALL NOT be matched: VMware's import
+  libraries bind by name, and the ordinals of VMware's DLLs differ between
+  versions (ABI-A001). A program that imports a function the DLL lacks does
+  not load, and `GetProcAddress` for such a function returns NULL.
+- The DLL SHALL import only DLLs that are part of Windows: `KERNEL32.dll` and
+  the Universal C Runtime's `api-ms-win-crt-*` sets.
+- It SHALL carry a version resource with LibreVDDK's name and version (§86),
+  and no VMware names or marks.
+
 ---
 
 # 9. ELF and ABI Validation
@@ -539,6 +572,21 @@ CI SHALL validate at least:
 The open library MAY export additional Go-runtime symbols if unavoidable, provided they do not interfere with consumers.
 
 However, a linker-version script or equivalent visibility control SHOULD be used where technically practical to keep the public dynamic symbol surface minimal.
+
+The Windows artifact (§8.1) SHALL pass a PE gate (`make pe-gate`, run by
+`make check-windows`) that validates at least:
+
+- the machine type (AMD64) and that the image is a DLL;
+- the ASLR, high-entropy ASLR and DEP flags;
+- no PE or export timestamp;
+- the export table against the manifest: every function by name, nothing
+  else, no forwarded export;
+- the imported DLLs against the allowed list;
+- the version resource;
+- the import library's functions against the manifest.
+
+`make check` runs `go vet` for Windows; `make check-windows` runs it with cgo
+and compiles the layout pins for Windows.
 
 ---
 
@@ -589,6 +637,16 @@ No comments, documentation prose or file organization are copied from the
 official headers. The official headers MAY be compiled into layout probes in
 the private environment only. Only the probes' numeric output is committed
 (`abi/vddk-8.0.3/layout.json`), and both declaration sets must produce it.
+
+On Windows the header packs its structures to 4 bytes and `long` has 4 bytes,
+as VMware's Windows header does (D-A007). The probe built with mingw-w64
+against the official Windows header and against the project's header gives
+the numbers in `abi/vddk-8.0.3-win64/layout.json`; `cabi/layout_assert.c`
+pins them at compile time as it pins the Linux ones. Fields the packing leaves
+misaligned, such as the blocks of `VixDiskLibBlockList`, are read and written
+in `cabi/shim.c`, because cgo cannot address them. `abi/vddk-8.0.3-win64/`
+holds the Windows manifest and the layout; the reference DLLs' internal
+functions are counted there, not named (D-0054).
 
 ---
 
@@ -658,6 +716,16 @@ at load leaves the child deadlocked on its first call.
 
 Forking after the first call into the library is not supported. The
 reference has the same limit, because its `InitEx` also starts threads.
+
+The deferred start is a Linux rule (D-A007). Windows has no `fork`: the Go
+runtime starts when the DLL is loaded, as Go starts it in any DLL, and a call
+that comes early waits for it. A Go runtime cannot be unloaded, so the DLL
+SHALL pin itself at load: `FreeLibrary` leaves it in memory and later calls
+keep working. The rules of §13 hold on Windows; `cabi/shim.c` implements them
+with Windows primitives (one-time initialization, slim reader/writer locks,
+thread-local storage). `ovxtool defer-go-init` and `make fork-test` are
+Linux-only; on Windows `tests/abi/winload.c` loads the DLL, calls it from
+several threads, frees it and calls it again.
 
 ---
 
@@ -1710,6 +1778,28 @@ VDDK 8.0.3 (D-0046). It was the only VDDK in the development environment
 for writes, and the observations call only functions and arguments that
 VDDK 8.0.3 also has.
 
+For the Windows build (D-A007) the references are the Windows packages, kept
+and used as the Linux ones, from VMware's download page under the same
+General Terms:
+
+- `VMware-vix-disklib-8.0.3-23950268.x86_64.zip` (SHA-256
+  `1d81cf4b393fa75f23312a33532d3cad8bd2fa7fa137992adea01c897cc00eec`), whose
+  `bin\vixDiskLib.dll` (SHA-256
+  `f2b4924f7168998aee92eb37f520379d59d4c2e6ccef798542ccda84e149a566`) supplies
+  the interface facts: the exports, the binding by name and the layout probe;
+- `VMware-vix-disklib-9.1.0.0.25379531.x86_64.zip` (SHA-256
+  `9c2cd70398bae4ad5802c730cfe2d56e86691fa105a875f04fd0c60847b89bb0`), whose
+  `bin\vixDiskLib.dll` (SHA-256
+  `2ac8d6a753e77921a7f2fe3e0b7a4e6b6c3ecf5a0c3536d6ebedae5446f6240b`) is the
+  reference library of the Windows tests, for reads and writes.
+
+Where VDDK 9.1 on Windows answers as VDDK 9.1 on Linux does and unlike VDDK
+8.0.3, the library keeps 8.0.3's answer and the record names the difference.
+Behaviour that exists only on Windows, such as path encoding, log location and
+network errors, follows VDDK 9.1 on Windows. The reference's `vstor2` driver is
+never installed. VDDK 9.1's DLLs need the Visual C++ 2015-2022 runtime and their
+`bin` folder on the program's `PATH`; the library needs neither (ABI-A001).
+
 Reference libraries SHALL be treated as test input, never as build dependencies for the candidate implementation.
 
 A successful clean build MUST be possible on a machine where proprietary VDDK has never been installed.
@@ -2399,7 +2489,15 @@ GOARCH: amd64
 GOAMD64: v1 unless explicitly raised later
 ```
 
-Windows builds and Windows VDDK compatibility are outside the project scope.
+The Windows target (D-A007):
+
+```text
+OS: Windows 10 and Windows Server 2016 or newer (the oldest Windows Go 1.26 supports)
+Architecture: x86_64 (GOOS=windows, GOARCH=amd64, GOAMD64 v1)
+C runtime: the Universal C Runtime, part of Windows
+```
+
+The Windows artifact imports only DLLs that are part of Windows (§8.1).
 
 The minimum supported userspace SHALL be glibc 2.28, i.e. EL8-class (D-0002).
 One artifact then serves EL8, EL9, EL10, Ubuntu 20.04/22.04/24.04 and any
@@ -2454,14 +2552,31 @@ The container runs under rootless Podman on Linux or WSL2, with no network
 access during builds. Host toolchains SHALL NOT be used, and Windows hosts
 SHALL NOT build.
 
+The Windows artifact is cross-built in a second pinned container (D-A007),
+`tools/container/Containerfile.win64`, selected with `run.sh --win64`:
+
+- Debian 13 base image pinned by digest, its package archive pinned by
+  snapshot date;
+- mingw-w64 GCC 14.2 for the Universal C Runtime, binutils 2.44 and mingw-w64
+  12.0, pinned by package version;
+- the Go toolchain of the EL8 container, pinned by version and SHA-256.
+
+The Go code is built as an archive and the DLL linked from it with
+`cabi/vixDiskLib.def` as its only export list. libgcc is linked statically;
+the start-up code of the mingw-w64 runtime and two objects of libgcc are part
+of the DLL and named in `THIRD-PARTY-NOTICES` and the SBOM. The PE timestamp is
+left out and the image base fixed.
+
 Release evidence SHALL record:
 
 - the builder image identity;
-- the RPM manifest digest;
-- the toolchain versions (`make env-report`).
+- the RPM manifest digest, and for the Windows container the Debian package
+  manifest digest;
+- the toolchain versions (`make env-report`, `make env-report-windows`).
 
 Two builds from clean output directories with independent build caches SHALL
-produce byte-identical libraries (`make repro`).
+produce byte-identical libraries (`make repro`), and byte-identical DLLs and
+import libraries (`make repro-windows`).
 
 ---
 
@@ -3446,6 +3561,13 @@ requests HotAdd exclusively and does not fall back.
   list naming only `san` fails explicitly.
 - **`file`** (local/hosted VMDK access) is not planned for 1.0 and is
   recorded as such in the compatibility ledger.
+- **On Windows** HotAdd is not built (D-A007). `ListTransportModes` returns
+  `nbdssl:nbd`; in a list, `Open` skips HotAdd for the next listed transport
+  with one log line; a list whose only transport is `hotadd` fails at
+  `ConnectEx` with `VIX_E_INVALID_ARG`, the answer outside a VMware VM; a write
+  with `hotadd:nbdssl` opens over NBDSSL; `Cleanup` answers 0 cleaned and 0
+  remaining. Unlike the reference, the library does not use HotAdd on a
+  Windows VM that could serve as a proxy.
 
 ---
 
@@ -3468,7 +3590,7 @@ revision (§117).
 | D-0010 | 2026-10-01 | No hosted CI; the containerized `make check` gate runs before every push | §91, §92 |
 | D-0011 | 2026-10-01 | vSphere targets 7.0.3, 8.0.3, 6.7, 6.5; VDDK 7.0.3 as oracle for 6.x (amended by D-0046: VDDK 8.0.3 from 2026-10-26); vSphere/VDDK 9 not targeted | §93–§95 |
 | D-0012 | 2026-10-01 | Library swap test (reference run, in-place swap, candidate run, restore, hash and timing comparison) is the primary end-to-end procedure | §63, §124 |
-| D-0013 | 2026-10-02 | Every project step runs in Linux (WSL2, the pinned container, or lab Linux hosts); nothing is executed on Windows | §82, §120, §125 |
+| D-0013 | 2026-10-02 | Every project step runs in Linux (WSL2, the pinned container, or lab Linux hosts); nothing is executed on Windows (amended by D-A007: Windows lab hosts run cross-built test programs) | §82, §120, §125 |
 | D-0014 | 2026-10-02 | HotAdd implementation: direct non-persistent attach, ESXi-owned redo log, journal-before-effect with flock ownership, recovery at Open and Cleanup, LVM host safety enforced by default, no silent fallback (amended by D-A003: a disk opened for writing is attached `independent_persistent`) | §22–§31, §126 |
 | D-0015 | 2026-10-02 | Fork-safe load: no threads at load; the Go runtime starts at the first call (post-link relocation exchange, verified by abi-gate and fork-test) | §11.1 |
 | D-0016 | 2026-10-02 | HotAdd on proxies without disk IDs: identification by adapters and disk positions; disk.EnableUUID and disk.AllowDupUUID set before the first attach, as the reference does; position-based device identification as the last resort | §126.4, §126.5 |
@@ -3503,6 +3625,7 @@ revision (§117).
 | D-A004 | 2026-11-06 | Before a HotAdd write of a disk that can grow, the room it may need is compared with its datastore's free space (`OpenVDDK.hotadd.write.spaceCheck`: refuse, warn or off); a shortfall moves the open on to NBDSSL or NBD, or answers 8; `openvddk-admin journal` names a writer stuck in I/O | §37, §38, §126.13 |
 | D-A005 | 2026-11-25 | Log lines without the prefix `OpenVDDK: VixDiskLib: `: a line of an API call starts with the call's name, any other line with its text; the first log line names the implementation (amends D-0007, D-0021) | §86 |
 | D-A006 | 2026-11-27 | The runtime kit holds what a program needs to run with the library: the library and its links, `lib64`, `openvddk-admin`, the user guide and the licence files, without the headers and the example; its gate checks the SONAME, the exports and the links instead of building the example; the developer kit carries `read-disk.c` and the `lib64` link; the source folder `evalkit/` and the script `tools/evalkit.sh` are renamed `runtime/` and `tools/runtime.sh`, `make evalkit` stays as the old name (amends D-0041, D-0055) | §127, §129 |
+| D-A007 | 2026-11-28 | A Windows build: `vixDiskLib.dll` with the 43 public functions of VDDK 8.0.3 by name and the Windows layout, NBDSSL and NBD (HotAdd not built), the Go runtime started at load and the DLL pinned, cross-built in a second pinned container; VDDK 9.1 for Windows the reference of the Windows tests, run on Windows lab hosts with nbdkit's VDDK plugin and the project's consumers; the Windows kits (amends D-0013, D-0015, D-0046 and, for the Windows kit, D-A006 point 2) | §6, §8, §9, §10, §11.1, §49, §81, §82, §122, §124, §125, §127, §129 |
 | D-A008 | 2026-11-28 | `WriteAsync` over NBDSSL and NBD returns after its checks, before anything is sent, and calls back from a library thread, as the reference does; a library thread sends the accepted writes in call order, and requests of several calls are in flight together, up to `OpenVDDK.nbd.write.inFlight` (default 16); reads, Flush and Close wait for every write accepted before them; Flush and Close return the host's refusal over the session error that follows it; HotAdd unchanged (amends D-A002) | §131 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
@@ -3569,6 +3692,18 @@ trusted (`make consumer-selftest`, local-file mode). Copied images are
 deleted after comparison unless they are kept explicitly. The committed
 evidence is the sanitized summary.
 
+On Windows (D-A007) the swap test runs on a Windows lab host (§125) with
+consumers cross-built for Windows: nbdkit's VDDK plugin (`make nbdkit-windows`,
+nbdkit 1.48.1 with `tests/nbdkit/windows-vddk.patch`), `vixcopy` and
+`vixmulti`, linked with the import library. Each runs next to VMware's DLL,
+with VMware's `bin` on its `PATH`, and then next to the library, on the same
+host and disk; the pass rules above apply, with the allocation map as well.
+VMware's sample programs are not used in tests. Writes are compared by
+saving a range, writing a pattern, reading it back on a new connection and
+restoring the saved bytes; a write SHALL NOT be made before a full copy of the
+range is saved, and the whole disk SHALL read back unchanged afterwards
+(NBD-A006).
+
 ---
 
 # 125. Execution Environment
@@ -3586,8 +3721,21 @@ It runs in one of three places:
 - Linux hosts of the lab (§120).
 
 The Windows side of a development machine only hosts WSL2, the editor and
-the files. No project step executes Windows tools (PowerShell, `.exe` builds of
-lab tools, Windows Python), and no artifact or evidence depends on one.
+the files. No project step executes Windows tools on it (PowerShell, `.exe`
+builds of lab tools, Windows Python), and no artifact or evidence depends on
+one. Windows lab hosts are another matter, described below.
+
+Windows lab hosts run the Windows tests (D-A007, amending D-0013): programs
+cross-built in the container are copied to the host over SSH, run there in a
+folder made for the run, and their output is brought back; the folder, the
+library's log folder and the reference's temporary folder are removed after
+the run. No project tool is built and no project script is written for
+Windows; the commands lab helpers send to a Windows host over SSH are part of
+those helpers. A run installs no driver and no service. The Visual C++
+runtime VDDK 9.1 needs was installed once on the test host and is recorded
+(§49). Credentials reach a Windows program through its standard input or a
+one-use named pipe, never through the host's disk. Each record says whether
+the test host is a VMware VM.
 
 Repository scripts are POSIX shell, Go or C. They use LF line endings and
 are committed with their executable bit. Lab helpers, kept privately
@@ -4043,6 +4191,23 @@ that the archive contains nothing outside 127.1.
 
 Kits are distributed by the maintainer.
 
+## 127.6 The Windows runtime kit (D-A007)
+
+`make runtime-windows` builds the Windows runtime kit in the Windows build
+container from a committed tree that has passed `make check-windows` and
+`make repro-windows`: one zip archive,
+`librevddk-runtime-<version>-<commit>-windows-x64.zip`, also as
+`librevddk-runtime-windows-x64.zip` with the same bytes. It holds
+`bin\vixDiskLib.dll`, where VMware's package has it, `README.md` (127.2, with
+its Windows section), `KNOWN-DIFFERENCES.md`, `LICENSE`, `NOTICE`,
+`THIRD-PARTY-NOTICES`, `SBOM.spdx.json`, `BUILD.txt` and `SHA256SUMS`, and no
+`openvddk-admin`, whose tasks are HotAdd recovery and the diagnostic bundle of a
+Linux worker (amending D-A006 point 2 for this kit). `tools/kits-windows.sh`
+checks the exact file list, the PE gate (§9) on the shipped DLL, that every
+function the project's header declares is exported, and the exclusions of
+127.3; the archive's entries are sorted and carry the commit time
+(`ovxtool zip`).
+
 ---
 
 # 128. HotAdd Qualification
@@ -4127,6 +4292,14 @@ Developers writing programs against LibreVDDK receive a developer kit
   alone (directly and through pkg-config, warnings as errors) and asks for
   `libvixDiskLib.so.8.0.3`, and the exclusions of §127.3.
 - **Distribution.** As §127.5.
+- **Windows (D-A007).** `make devkit-windows` builds
+  `librevddk-devkit-<version>-<commit>-windows-x64.zip` as §127.6 builds the
+  runtime kit. It adds to that kit's files the two headers in `include\`,
+  `lib\vixDiskLib.lib` and `lib\vixDiskLib.def`, the examples, `GUIDE.md`
+  and `OPERATIONS.md`, with the developer kit's `README.md`; it has no `lib64`
+  link, no pkg-config file and no `openvddk-admin`. Its gate adds that every
+  example builds against the kit alone with mingw-w64 (`make WINDOWS=1`,
+  warnings as errors) and imports only `vixDiskLib.dll` and DLLs of Windows.
 
 ---
 

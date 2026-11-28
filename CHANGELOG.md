@@ -8,10 +8,33 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 
 ## v26.11.28
 
-Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md) and an
-asynchronous `WriteAsync` over NBDSSL and NBD. A configuration file of
-26.11.27 keeps working, and the exported interface (ABI) and the headers
-are unchanged.
+Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md), an
+asynchronous `WriteAsync` over NBDSSL and NBD, and the first Windows build
+(D-A007). A configuration file of 26.11.27 keeps working, and on Linux the
+exported interface (ABI) and the headers are unchanged.
+
+### Windows
+
+- **`vixDiskLib.dll` for Windows x64** (D-A007), built for Windows 10 and
+  Windows Server 2016 or newer from the same source, over NBDSSL and NBD,
+  reads and writes; HotAdd is not built for Windows. The DLL exports the 43
+  public functions of VDDK 8.0.3 by name and nothing else, has the layout of
+  VMware's Windows header, imports only Windows' own DLLs, and stays loaded
+  once loaded. Programs link with `vixDiskLib.lib`.
+- **Kits:** `librevddk-runtime-<version>-<commit>-windows-x64.zip` and
+  `librevddk-devkit-…-windows-x64.zip` (`make runtime-windows`,
+  `make devkit-windows`), built in a second pinned container
+  (`tools/container/run.sh --win64`). `make repro-windows` proves the DLL
+  and its import library byte-identical.
+- **Tested** on Windows Server against VMware's VDDK 9.1 for Windows,
+  through vCenter and on an ESXi host directly: whole-disk reads,
+  allocation maps and writes identical, with nbdkit's VDDK plugin (ported
+  to Windows, `tests/nbdkit/`), `vixcopy` and `vixmulti`; the offline
+  conformance cases answer as on Linux (ABI-A001, ABI-A002, NBD-A006).
+- Behaviour that depends on the system has its Windows form: the log
+  folder's owner and access list stand for the mode bits, Windows errors
+  map to the codes of their Linux counterparts, and paths are UTF-8, as
+  VMware's DLL reads them.
 
 ### Writes
 
@@ -51,14 +74,19 @@ are unchanged.
 ### Documentation
 
 - The contract's LibreVDDK document version 26.11.28 holds the review's
-  fixes (§37, §126.5, §131), and 26.11.28.1 the asynchronous `WriteAsync`
-  (§131). D-A008 records it and amends D-A002; D-A001 and D-A002 record
+  fixes (§37, §126.5, §131), 26.11.28.1 the asynchronous `WriteAsync`
+  (§131), and 26.11.28.2 the Windows build (D-A007: §6, §8 to §11.1, §49,
+  §81, §82, §122 to §125, §127, §129). D-A008 records it and amends D-A002; D-A001 and D-A002 record
   the review's fixes. NBD-A004 records the first runs of
   `WriteAsync` with writes in flight over NBDSSL, and NBD-A005 nbdkit's
   VDDK plugin writing through LibreVDDK and through VMware's library.
 - SECURITY.md and the review say what was fixed. The kit's README and
   KNOWN-DIFFERENCES.md, the developer guide and ARCHITECTURE.md describe
   `WriteAsync` and the multi-writer refusal.
+- The README, the user guide, KNOWN-DIFFERENCES.md, the developer guide,
+  the compatibility matrix and COMPATIBILITY.md gain Windows sections;
+  THIRD-PARTY-NOTICES names the mingw-w64 runtime and libgcc code inside
+  the DLL, and the DLL's SBOM lists them.
 
 ## v26.11.27
 

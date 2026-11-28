@@ -33,6 +33,9 @@
 #   make nbdkit-windows
 #                      build/windows/nbdkit: nbdkit and its VDDK plugin for the
 #                      Windows tests (OPENVIX_SOURCES_DIR holds the tarballs)
+#   make runtime-windows, make devkit-windows
+#                      the Windows runtime and developer kits (zip), after the
+#                      Windows gate and repro
 
 SHELL       := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
@@ -67,7 +70,7 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
 .PHONY: all check devkit lib vet vet-windows check-windows lib-windows vet-windows-cgo pe-gate repro-windows \
-        windows-tests nbdkit-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
+        windows-tests nbdkit-windows runtime-windows devkit-windows env-report-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
@@ -401,6 +404,21 @@ $(WIN_DIR)/compat_build.exe: tests/consumer/compat_build.c include/vixDiskLib.h 
 # nbdkit with its VDDK plugin for a Windows host, from the source tarballs that OPENVIX_SOURCES_DIR names.
 nbdkit-windows:
 	tests/nbdkit/build-windows.sh /sources $(WIN_DIR)/nbdkit
+
+# ---- Windows kits (D-A007, §127, §129) ------------------------------------------
+
+runtime-windows: check-windows repro-windows env-report-windows $(BINDIR)/ovxtool
+	tools/kits-windows.sh $(OUT) $(VERSION) $(COMMIT) runtime
+
+devkit-windows: check-windows repro-windows env-report-windows $(BINDIR)/ovxtool
+	tools/kits-windows.sh $(OUT) $(VERSION) $(COMMIT) devkit
+
+env-report-windows:
+	@mkdir -p $(OUT)
+	@{ echo "image=$${OPENVIX_BUILDER_IMAGE:-unknown}"; go version; $(WIN_CROSS)gcc --version | sed -n 1p; \
+	   $(WIN_CROSS)ld --version | sed -n 1p; echo "mingw-w64 $$(dpkg-query -W -f '$${Version}' mingw-w64-ucrt64-dev)"; \
+	   dpkg-query -W | LC_ALL=C sort | sha256sum | sed 's/^/dpkg-manifest-sha256=/'; } \
+	   | tee $(OUT)/env-report-windows.txt
 
 repro-windows:
 	rm -rf $(OUT)/repro-win-a $(OUT)/repro-win-b

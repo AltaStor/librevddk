@@ -85,6 +85,7 @@ func cmdPEGate(args []string) error {
 	winPath := fs.String("manifest", "", "Windows ABI manifest")
 	dir := fs.String("dir", "", "directory holding the DLL and its import library")
 	version := fs.String("version", "", "build version the version resource must carry (YY.MM.DD)")
+	implibDir := fs.String("implib", "", "directory of the import library, if not -dir; \"none\" for a kit without it")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -180,13 +181,18 @@ func cmdPEGate(args []string) error {
 		g.check(len(found) == 0, "version resource names no other vendor", strings.Join(found, " "))
 	}
 
-	lib := filepath.Join(*dir, wm.ImportLibrary)
-	names, err := importLibraryNames(lib)
-	g.check(err == nil, "import library", lib+" "+errText(err))
-	if err == nil {
-		missing, extra := setDiff(want, names)
-		g.check(len(missing) == 0 && len(extra) == 0, "import library: the manifest functions",
-			strings.TrimSpace(strings.Join(missing, " ")+" "+strings.Join(extra, " ")))
+	if *implibDir != "none" {
+		if *implibDir == "" {
+			*implibDir = *dir
+		}
+		lib := filepath.Join(*implibDir, wm.ImportLibrary)
+		names, err := importLibraryNames(lib)
+		g.check(err == nil, "import library", lib+" "+errText(err))
+		if err == nil {
+			missing, extra := setDiff(want, names)
+			g.check(len(missing) == 0 && len(extra) == 0, "import library: the manifest functions",
+				strings.TrimSpace(strings.Join(missing, " ")+" "+strings.Join(extra, " ")))
+		}
 	}
 
 	if g.failed > 0 {

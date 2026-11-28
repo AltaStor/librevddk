@@ -214,6 +214,42 @@ Two ways, both without recompiling the application:
 The library announces itself in its first log line:
 `LibreVDDK <version> (<commit>) ...`.
 
+## Windows
+
+The Windows runtime kit, `librevddk-runtime-<version>-<commit>-windows-x64.zip`, holds the library as
+`bin\vixDiskLib.dll`, where VMware's package has it, with this guide, `KNOWN-DIFFERENCES.md`, the licence
+files, `BUILD.txt`, `SBOM.spdx.json` and `SHA256SUMS` (D-A007). There is no `openvddk-admin`: its tasks
+are those of a Linux HotAdd worker. In PowerShell, `Get-FileHash bin\vixDiskLib.dll` gives the SHA-256 to
+compare with `SHA256SUMS`.
+
+- **Windows.** The DLL is built for Windows 10 and Windows Server 2016 or newer, x64, and was tested on
+  Windows Server. It needs only Windows: it imports `KERNEL32.dll` and Windows' Universal C Runtime, and no
+  Visual C++ runtime (VMware's DLLs need one).
+- **Installing.** Put `vixDiskLib.dll` where the application loads it from: in place of VMware's
+  `bin\vixDiskLib.dll` (keep a copy of VMware's), next to the application's program, or in a folder on
+  `PATH`. A program built against VMware's import library loads it by name and needs no change.
+  nbdkit's VDDK plugin is not built for Windows as nbdkit releases it; with the project's port
+  (`tests/nbdkit` in the source tree), `libdir` is the kit's folder, where the plugin finds
+  `bin\vixDiskLib.dll`.
+- **Transports.** NBDSSL and NBD, reads by default and writes when switched on, as on Linux (see
+  "Writing"). `ListTransportModes` returns `nbdssl:nbd`. HotAdd is not built for Windows: in a list that
+  names it, `Open` skips it with one log line and uses the next transport, and a list that names only
+  `hotadd` fails `ConnectEx` with "No transport modes available to access disks". `Cleanup` answers 0
+  cleaned and 0 remaining, as there is no journal.
+- **Functions.** The DLL exports the 43 public functions of VDDK 8.0.3, by name, and nothing else. A
+  program that imports another function of VMware's DLL, such as one of VDDK 9.x, does not start with this
+  DLL, and `GetProcAddress` for such a function returns NULL ("Windows" in `KNOWN-DIFFERENCES.md`).
+- **Configuration.** The configuration file passed to `InitEx` and the `OPENVIX_` environment variables mean
+  what they mean on Linux; the HotAdd keys have no effect. Paths are UTF-8, as for VMware's library: a path in
+  the ANSI code page works when it is ASCII.
+- **Log messages.** As on Linux. A message no callback takes goes to
+  `%TEMP%\openvddk-<user>\openvddk-<pid>.log`. The library creates that folder with access for the user,
+  SYSTEM and the Administrators only, and uses an existing one only if it is owned by the user and admits no
+  one else.
+- **Threads and loading.** The Go runtime inside the DLL starts when the DLL is loaded, and the DLL then stays
+  loaded until the process ends: `FreeLibrary` leaves it in memory, and later calls keep working. The rules
+  for callbacks and threads are those of Linux.
+
 ## Comparing with VMware's library
 
 The kit can be compared side by side with VMware's library. For a fair

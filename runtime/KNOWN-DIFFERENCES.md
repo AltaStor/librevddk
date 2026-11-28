@@ -116,6 +116,39 @@ writes with VMware's VDDK 9.1 (see "Writing").
   `geometry.biosCylinders`, `geometry.biosHeads`, `geometry.biosSectors`);
   8.0.3 and LibreVDDK report none (NBD-0005, NBD-0010, NBD-0017).
 
+## Windows
+
+The Windows build, `vixDiskLib.dll`, is compared with VMware's VDDK 9.1 for Windows; the interface facts
+come from VDDK 8.0.3 for Windows (D-A007, ABI-A001, ABI-A002, NBD-A006). Everything above holds on Windows too,
+apart from HotAdd and what follows.
+
+- **Transports.** `ListTransportModes` returns `nbdssl:nbd`; VMware's DLL lists
+  `file:san:hotadd:nbdssl:nbd`. HotAdd is not built for Windows: in a list, `Open` skips it for the next
+  transport with one log line, and a list whose only transport is `hotadd` fails at `ConnectEx` with "No
+  transport modes available to access disks" and `VIX_E_INVALID_ARG`, as VMware's library answers on a machine
+  that is not a VMware VM (ABI-A002). On a Windows VM that could serve as a HotAdd proxy, VMware's library uses HotAdd and LibreVDDK does not.
+  `Cleanup` answers 0 cleaned and 0 remaining.
+- **Exports.** The DLL exports the 43 public functions of VDDK 8.0.3, by name. VMware's 8.0.3 DLL exports three
+  internal functions more, and its 9.1 DLL seven more, those three and four functions of VDDK 9.x. A program
+  that imports one of them does not start with this DLL, and `GetProcAddress` for one returns NULL. VMware's
+  mount library, `vixMntapi.dll`, imports one of the internal functions; mounting is not provided on Windows.
+- **Ordinals.** VMware's import libraries bind every function by name, and the ordinals of VMware's DLLs follow
+  the sorted names, so they differ between VMware's versions. This DLL's ordinals follow its own sorted names
+  and match neither; a program bound by ordinal would call the wrong functions.
+- **Client versions.** `InitEx` with client version 8.1, 8.3 or 9.0 returns 6 (`VIX_E_NOT_SUPPORTED`), as
+  VDDK 8.0.3 does; VDDK 9.1 accepts them, on Windows as on Linux.
+- **Re-initialization.** After `InitEx`, `Exit`, `InitEx`, VDDK 9.1 for Windows ends the process with an
+  access violation (on Linux it aborts). LibreVDDK initializes again.
+- **What the library needs.** The DLL needs only Windows. VMware's DLLs need the Visual C++ 2015-2022 runtime,
+  and its `bin` folder on `PATH` or the program in it: otherwise its transport modules do not load, it lists
+  `file:nbd` and a remote open fails. VMware's `vstor2` driver is never needed.
+- **Two processes at once.** While one VDDK 9.1 process had a disk open through vCenter, a second one on the
+  same machine could not create its folder under `%TEMP%\vmware-<user>` and opened over NBD although NBDSSL was
+  asked for. LibreVDDK keeps no such folder and uses the transport asked for.
+- **Local paths.** Both libraries read a path passed as `char *`, such as the configuration file passed to
+  `InitEx`, as UTF-8. A path whose bytes are not UTF-8, such as `ë` in the ANSI code page, ends VDDK 9.1's
+  process with a panic; LibreVDDK does not find the file and goes on without it (ABI-A002).
+
 ## Behaviour that is better on purpose
 
 - **A lost vCenter session at Close.** If the library's session was removed

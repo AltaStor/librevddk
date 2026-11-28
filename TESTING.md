@@ -24,8 +24,27 @@ CONTRACT.md §59–§78; the binding list of HotAdd tests is
 | `admin` | builds `openvddk-admin`, the recovery utility and diagnostic bundle (§104, §105; docs/ADMIN.md) |
 | `trace` | builds the call tracer `build/trace/lib64/libvixDiskLib.so.8.0.3`, which records a consumer's calls and forwards them to the library named by `VIXTRACE_REAL`; `ovxtool tracediff` compares two traces (§77) |
 
+| `vet-windows` | the Go code vets for Windows without cgo (D-A007) |
+
 `make check` runs all of the above except `fuzz-smoke`, `fuzz` and `repro`. It is the
 gate before every push; there is no hosted CI (D-0010).
+
+The Windows build (D-A007) has its own targets, run in the Windows build container
+(`tools/container/run.sh --win64`):
+
+| Target | What it proves |
+|---|---|
+| `vet-windows-cgo` | the Go code, `cabi` included, vets for Windows with cgo |
+| `lib-windows` | `vixDiskLib.dll` and `vixDiskLib.lib` build; the layout pins compile for Windows (§10) |
+| `pe-gate` | machine type, ASLR and DEP flags, no timestamps, the exports against the manifest by name and nothing else, the imported DLLs against the allowed list, the version resource, the import library (§9) |
+| `windows-tests` | the test programs for a Windows host: the layout probe, `winload` (load, several threads, `FreeLibrary`, calls again), the source-compatibility program linked with the import library, `conformance`, `vixcopy` and `vixmulti` |
+| `repro-windows` | two builds of the DLL and the import library with independent caches are byte-identical (§82) |
+| `nbdkit-windows` | nbdkit 1.48.1 with its VDDK plugin ported to Windows (`tests/nbdkit/`), from tarballs mounted with `OPENVIX_SOURCES_DIR` |
+| `runtime-windows`, `devkit-windows` | the Windows kits and their gates (§127.6, §129) |
+
+`make check-windows` runs `vet-windows-cgo`, `lib-windows`, `pe-gate` and `windows-tests`. The
+test programs run on a Windows lab host (§125): the layout probe's output must equal
+`abi/vddk-8.0.3-win64/layout.json`, and `conformance` runs one child process per case there.
 
 ## Private (reference VDDK mounted read-only)
 

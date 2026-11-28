@@ -55,6 +55,20 @@ Cross-cutting packages:
     the `OVX_GUARD` macros in `shim.c`.
   - So a consumer can load the library, fork, and initialize it in the
     child (nbdkit). `make fork-test` checks exactly that.
+- **On Windows (D-A007).** The same `shim.c`, with Windows primitives:
+  - the Go runtime starts at load, so `OVX_GUARD` is a plain call, and the
+    DLL pins itself at load, as a Go runtime cannot be unloaded;
+  - the callback lock is a slim reader/writer lock and the per-thread callback
+    mark a TLS slot;
+  - `cabi/vixDiskLib.def` is the only list of exports, and the header packs
+    its structures to 4 bytes, so `shim.c` fills block lists, whose blocks sit
+    at offset 4 there.
+- **Per-system code.** Files named `*_linux.go` and `*_windows.go` hold what
+  differs: the log folder's owner checks (mode bits, or the owner and access
+  list), the process name, the journal's default and lock, the error mapping
+  and the VMware VM check. `hotAddHere` in `internal/core` decides about
+  HotAdd: built for this system and on a VMware VM. `internal/linuxdev`'s
+  device layer and `internal/hotadd`'s host side are Linux-only.
 
 ## Callbacks and threads (CONTRACT.md §13, §42)
 
@@ -117,6 +131,14 @@ with:
 - `-z relro -z now -z noexecstack`.
 
 `make repro` proves byte-identical output from independent caches.
+
+The Windows DLL is built in a second pinned container (Debian 13, mingw-w64 for
+the Universal C Runtime). The Go code is built with `-buildmode=c-archive`, and
+the cross compiler links the DLL from it with Go's own DLL link flags, a fixed
+image base, no timestamp and `cabi/vixDiskLib.def`; a DLL built by Go would
+also export the bridge functions. `windres` adds the version resource, and
+`dlltool` makes the import library from the same `.def`. `make repro-windows`
+proves both byte-identical.
 
 ## HotAdd (CONTRACT.md §22–§31, §126)
 

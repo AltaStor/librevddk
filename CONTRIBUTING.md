@@ -1,7 +1,8 @@
 # Contributing to LibreVDDK
 
-Thank you for helping. A few rules keep the project clean, and safe for
-everyone who builds on it or ships it.
+The project is openn for contributing. 
+A few rules keep the project clean, and safe for everyone who builds on it
+or ships it.
 
 ## The clean-room rule
 
@@ -42,17 +43,19 @@ licence (LICENSE).
 
 ## Licence headers
 
-Every new source file starts with the copyright line of its author and the
-licence line `SPDX-License-Identifier: Apache-2.0`. Without an author named,
-the copyright line is `Copyright <year> the LibreVDDK contributors`.
+Every new source file starts with the copyright line of its author and
+the licence line `SPDX-License-Identifier: Apache-2.0`. Without an author
+named, the copyright line is `Copyright <year> The LibreVDDK contributors`.
+Existing copyright and licence notices are kept as they are.
+
 `tools/stamp-headers.sh` adds both lines to files that lack them
-(`--holder NAME` names the author), and `make headers` (part of
-`make check`) fails on a file without the licence line. Existing copyright
-and licence notices are kept as they are.
+(`--holder NAME` names the author), and `make headers` (part of `make check`)
+fails on a file without the licence line.
 
 ## Before you send a change
 
-- `tools/container/run.sh make check` passes (README, "Build and test").
+- `tools/container/run.sh make check` passes (README, "Build and test"), and for a change
+  that can affect the Windows build, `tools/container/run.sh --win64 make check-windows` too.
 - A change of behaviour comes with a test, and a newly observed behaviour
   of the reference library with its record.
 - Writes beyond what CONTRACT.md §37 allows need a new decision and a
@@ -74,3 +77,5 @@ and licence notices are kept as they are.
 
 Report suspected vulnerabilities privately, as SECURITY.md describes; do
 not open public issues for them.
+
+Contact: librevddk@altastor.com

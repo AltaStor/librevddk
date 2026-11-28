@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -59,6 +60,7 @@ type Function struct {
 	AppTested    bool     `json:"app_exercised"`
 	External     string   `json:"external_consumer_exercised"`
 	Differences  string   `json:"known_differences"`
+	Windows      string   `json:"windows,omitempty"` // how the Windows build differs (D-A007); empty: as on Linux
 }
 
 var validStatus = map[string]bool{

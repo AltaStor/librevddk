@@ -32,6 +32,11 @@ written against this interface also runs with VMware's VDDK 8.0.3.
 | `SBOM.spdx.json` | Software bill of materials: what the library and the tool contain |
 | `BUILD.txt`, `SHA256SUMS` | How the kit was built, and checksums of every file |
 
+The Windows developer kit, `librevddk-devkit-…-windows-x64.zip`, has the DLL as `bin\vixDiskLib.dll`, the same
+headers, `lib\vixDiskLib.lib` and `lib\vixDiskLib.def`, the examples (`make WINDOWS=1` with mingw-w64), the
+guides and the licence files; it has no `lib64` link, no pkg-config files and no `openvddk-admin` ("Windows" in
+`GUIDE.md`, section 1).
+
 ## Five minutes to a first read
 
 ```sh

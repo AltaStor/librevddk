@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -50,6 +51,8 @@ func renderLedger(w io.Writer, m *Manifest) {
 	fmt.Fprintf(w, "This library is not a complete VixDiskLib replacement. Only rows marked SUPPORTED are claimed; "+
 		"every other entry point fails explicitly with the error shown in its notes. "+
 		"Artifact: `%s` (SONAME `%s`), glibc floor GLIBC_%s.\n\n", m.Soname, m.Soname, m.MaxGlibc)
+	fmt.Fprintf(w, "On Windows the artifact is `vixDiskLib.dll`, which exports the same functions by name, with the same "+
+		"status. HotAdd is not built for Windows; where a function answers otherwise there, its notes say so (D-A007).\n\n")
 
 	counts := map[string]int{}
 	for _, f := range m.Functions {
@@ -89,7 +92,7 @@ func renderLedger(w io.Writer, m *Manifest) {
 
 	fmt.Fprintf(w, "\n## Notes and known differences\n\n")
 	for _, f := range m.Functions {
-		if f.Differences == "" && f.Ownership == "" {
+		if f.Differences == "" && f.Ownership == "" && f.Windows == "" {
 			continue
 		}
 		fmt.Fprintf(w, "### `%s`\n\n`%s`\n\n", f.Name, f.Signature)
@@ -98,6 +101,9 @@ func renderLedger(w io.Writer, m *Manifest) {
 		}
 		if f.Differences != "" {
 			fmt.Fprintf(w, "- Known differences: %s\n", f.Differences)
+		}
+		if f.Windows != "" {
+			fmt.Fprintf(w, "- Windows: %s\n", f.Windows)
 		}
 		fmt.Fprintln(w)
 	}

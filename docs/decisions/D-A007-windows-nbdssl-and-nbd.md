@@ -2,8 +2,8 @@
 
 - Date: 2026-11-27
 - Contract: §6, §8, §9, §10, §11.1, §49, §81, §82, §122, §124, §125, §127, §129
-- Status: accepted (2026-11-28; proposed 2026-11-27). The contract text below is applied with the first Windows
-  build (§117).
+- Status: accepted (2026-11-28; proposed 2026-11-27). The contract text below is applied in LibreVDDK document
+  version 26.11.28.2, with the first Windows build (§117).
   Amends D-0013 (Windows lab hosts run test programs), D-0015 (the deferred runtime start is a Linux rule),
   D-0046 (VDDK 9.1 is the reference for Windows tests) and, for the Windows kit only, D-A006 point 2.
 - Packages, kept privately with the Linux packages (§49, §121):
@@ -155,7 +155,7 @@ import libraries, never from code sections, as D-0053 item 5 describes for the L
 
 ## Contract text
 
-To be applied with the first Windows build, in one revision:
+Applied with the first Windows build, in one revision (26.11.28.2):
 
 - **Header.** The binary targets name `vixDiskLib.dll` for Windows x86-64 next to the Linux library.
 - **§6.** "Windows DLL compatibility" leaves the non-goals; HotAdd, SAN and the mount library on Windows join them.
