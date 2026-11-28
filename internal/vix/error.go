@@ -61,7 +61,7 @@ func ToCode(err error) Code {
 	}
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
-		return errnoCode(errno)
+		return errnoCode(posixErrno(errno))
 	}
 	return EFail
 }

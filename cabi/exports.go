@@ -11,7 +11,7 @@ package main
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../include -std=gnu11 -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter
-#cgo LDFLAGS: -lpthread
+#cgo linux LDFLAGS: -lpthread
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

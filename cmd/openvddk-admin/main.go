@@ -2,6 +2,8 @@
 // Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
+//go:build linux
+
 // Command openvddk-admin inspects and repairs the HotAdd state OpenVDDK
 // keeps on a worker (CONTRACT.md §104, §105, §128.4). It lists the HotAdd
 // journal and the disks attached to the worker VM, reports what recovery

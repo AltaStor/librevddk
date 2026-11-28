@@ -46,14 +46,14 @@ func TestTransportFailureLogLevel(t *testing.T) {
 		want logx.Level
 		line string
 	}{
-		{transport.HotAdd, errNotVMwareVM, net, logx.Info,
-			p + "HotAdd works only from a VMware virtual machine; this machine is not one. Trying the next listed transport: nbdssl."},
+		{transport.HotAdd, errHotAddNotHere, net, logx.Info,
+			p + notHereText + ". Trying the next listed transport: nbdssl."},
 		{transport.HotAdd, errHotAddNeedsVCenter, net, logx.Info,
 			p + "HotAdd is available only through vCenter, not on a direct connection to an ESXi host. Trying the next listed transport: nbdssl."},
 		{transport.HotAdd, errHotAddNeedsVCenter, net[1:], logx.Info,
 			p + "HotAdd is available only through vCenter, not on a direct connection to an ESXi host. Trying the next listed transport: nbd."},
-		{transport.HotAdd, errNotVMwareVM, nil, logx.Warn,
-			p + "HotAdd works only from a VMware virtual machine; this machine is not one. No other transport is listed."},
+		{transport.HotAdd, errHotAddNotHere, nil, logx.Warn,
+			p + notHereText + ". No other transport is listed."},
 		{transport.HotAdd, errHotAddNeedsVCenter, nil, logx.Warn,
 			p + "HotAdd is available only through vCenter, not on a direct connection to an ESXi host. No other transport is listed."},
 		{transport.HotAdd, fmt.Errorf("%w: no free SCSI slot", hotadd.ErrUnavailable), net, logx.Warn,
@@ -80,10 +80,10 @@ func TestHotAddSkipReasonsKeepTheirCodes(t *testing.T) {
 	if !errors.Is(errHotAddNeedsVCenter, hotadd.ErrUnavailable) {
 		t.Error("errHotAddNeedsVCenter no longer counts as hotadd.ErrUnavailable")
 	}
-	if errors.Is(errNotVMwareVM, hotadd.ErrUnavailable) {
-		t.Error("errNotVMwareVM counts as hotadd.ErrUnavailable")
+	if errors.Is(errHotAddNotHere, hotadd.ErrUnavailable) {
+		t.Error("errHotAddNotHere counts as hotadd.ErrUnavailable")
 	}
-	for _, e := range []error{errHotAddNeedsVCenter, errNotVMwareVM} {
+	for _, e := range []error{errHotAddNeedsVCenter, errHotAddNotHere} {
 		if s := e.Error(); strings.Contains(strings.ToLower(s), "version") || strings.Contains(s, "D-00") || strings.Contains(s, "yet") {
 			t.Errorf("%q: names a version, a record or a promise", s)
 		}
@@ -98,6 +98,7 @@ func TestTransportListHotAddPlace(t *testing.T) {
 	if err != nil || slices.Contains(use, transport.HotAdd) {
 		t.Fatalf("explicit nbdssl:nbd: %v %v", use, err)
 	}
+	needHotAdd(t)
 	use, _, err = ParseModes("", false)
 	if err != nil || len(use) < 2 || use[0] != transport.HotAdd {
 		t.Fatalf("default list: %v %v", use, err)

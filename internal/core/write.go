@@ -158,7 +158,7 @@ func mibText(n int64) string { return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20)
 // may not hold the write (D-A004), and only when a later listed transport is one writes go over. A write never moves
 // from NBDSSL to NBD, whatever the reason.
 func writeMovesOn(m transport.Mode, err error, writable, rest []transport.Mode) bool {
-	if m != transport.HotAdd || !(errors.Is(err, hotadd.ErrUnavailable) || errors.Is(err, errNotVMwareVM) || errors.Is(err, errNoRoom)) {
+	if m != transport.HotAdd || !(errors.Is(err, hotadd.ErrUnavailable) || errors.Is(err, errHotAddNotHere) || errors.Is(err, errNoRoom)) {
 		return false
 	}
 	for _, r := range rest {

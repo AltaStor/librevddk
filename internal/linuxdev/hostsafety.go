@@ -1,5 +1,8 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
+
+//go:build linux
 
 package linuxdev
 
@@ -13,13 +16,6 @@ import (
 	"strings"
 	"time"
 )
-
-// Protection describes whether attaching foreign disks to this host is safe
-// from the host's own storage stack (observation HOTADD-0001, SECURITY.md).
-type Protection struct {
-	Safe   bool
-	Reason string
-}
 
 // Runner executes a command and returns its standard output.
 type Runner func(ctx context.Context, name string, args ...string) ([]byte, error)

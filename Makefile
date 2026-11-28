@@ -56,13 +56,13 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
-.PHONY: all check devkit lib vet fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
+.PHONY: all check devkit lib vet vet-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
 all: lib
 
-check: headers fmt-check vet cabi-guard test race lib abi-gate fork-test layout conformance vixcopy admin trace ledger-check sbom \
+check: headers fmt-check vet vet-windows cabi-guard test race lib abi-gate fork-test layout conformance vixcopy admin trace ledger-check sbom \
        compat-header compat-build
 
 # ---- library ---------------------------------------------------------------
@@ -93,6 +93,11 @@ fmt-check:
 
 vet:
 	go vet ./...
+
+# The Go code of the Windows build (D-A007). Without the cross toolchain cgo is off, which leaves out cabi;
+# openvddk-admin is built for Linux only.
+vet-windows:
+	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...
 
 test:
 	go test ./...

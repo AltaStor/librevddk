@@ -99,7 +99,7 @@ func TestWriteMovesOn(t *testing.T) {
 		want     bool
 	}{
 		{"HotAdd unavailable, NBDSSL next", hot, unavailable, []transport.Mode{hot, ssl}, []transport.Mode{ssl}, true},
-		{"not a VMware VM", hot, errNotVMwareVM, []transport.Mode{hot, nbd}, []transport.Mode{nbd}, true},
+		{"not a VMware VM", hot, errHotAddNotHere, []transport.Mode{hot, nbd}, []transport.Mode{nbd}, true},
 		{"connection to an ESXi host", hot, errHotAddNeedsVCenter, []transport.Mode{hot, ssl}, []transport.Mode{ssl}, true},
 		{"next transport not writable", hot, unavailable, []transport.Mode{hot}, []transport.Mode{ssl}, false},
 		{"nothing listed after HotAdd", hot, unavailable, []transport.Mode{hot, ssl}, nil, false},

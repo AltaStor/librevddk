@@ -2,7 +2,8 @@
 
 - Date: 2026-11-27
 - Contract: §6, §8, §9, §10, §11.1, §49, §81, §82, §122, §124, §125, §127, §129
-- Status: proposed (2026-11-27). The contract text below is applied with the first Windows build (§117).
+- Status: accepted (2026-11-28; proposed 2026-11-27). The contract text below is applied with the first Windows
+  build (§117).
   Amends D-0013 (Windows lab hosts run test programs), D-0015 (the deferred runtime start is a Linux rule),
   D-0046 (VDDK 9.1 is the reference for Windows tests) and, for the Windows kit only, D-A006 point 2.
 - Packages, kept privately with the Linux packages (§49, §121):
