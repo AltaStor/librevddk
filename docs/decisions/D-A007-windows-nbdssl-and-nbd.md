@@ -137,10 +137,13 @@ import libraries, never from code sections, as D-0053 item 5 describes for the L
    - Lab operations stay in Linux: programs cross-built in the container are copied to a host over SSH, run there,
      and their output is brought back. No project tool is built and no project script is written for Windows.
    - A run uses a folder made for it and changes no host configuration. It installs nothing: no driver, no
-     service, no runtime. Credentials are read at run time as §125 requires.
-   - The library swap test (§124) runs the 8.0.3 package's sample program, built by VMware with MSVC, with
-     VMware's DLL and then with the library. That program needs the Visual C++ runtime, which must already be on
-     the host. The project's consumers `conformance`, `vixcopy` and `vixmulti` are cross-built for Windows.
+     service. Credentials are read at run time as §125 requires and never reach the host's disk.
+   - VDDK 9.1's DLLs need the Visual C++ 2015-2022 runtime, which the lab's Windows hosts lacked. It was installed
+     once on the test host for these tests (2026-11-28); the library needs no runtime of its own.
+   - The consumers are nbdkit with its VDDK plugin and the project's `conformance`, `vixcopy` and `vixmulti`, all
+     cross-built for Windows. `make nbdkit-windows` builds nbdkit 1.48.1 with `tests/nbdkit/windows-vddk.patch`,
+     which lets the VDDK plugin build and load the DLL on Windows. The library swap test (§124) runs them with
+     VMware's DLL and then with the library. VMware's sample programs are not used in tests (2026-11-28).
    - Each record says whether the test host is a VMware VM, because the reference's answer to a list with
      HotAdd depends on it.
 
@@ -169,7 +172,7 @@ To be applied with the first Windows build, in one revision:
 - **§82.** The Windows build container and its toolchain, pinned like the EL8 container; `make repro-windows`
   covers the DLL.
 - **§122.** HotAdd is not built for Windows (point 4).
-- **§124.** The Windows swap test with the 8.0.3 package's sample program (point 9).
+- **§124.** The Windows swap test with nbdkit's VDDK plugin and the project's consumers (point 9).
 - **§125.** Windows lab hosts run cross-built test programs over SSH; every other project step stays in Linux
   (point 9, amending D-0013).
 - **§127, §129.** The Windows kits (point 10).
@@ -185,7 +188,7 @@ To be applied with the first Windows build, in one revision:
     place of the VMware VM check where it decides about HotAdd.
   - Per-system files cover the log file's owner checks, the process name, the journal folder's default path and
     the error mapping. cgo links `-lpthread` on Linux only.
-- **ABI records.** New observations ABI-W001 and on: the exports and their binding, the layout probe, path
+- **ABI records.** New observations ABI-A001 and on: the exports and their binding, the layout probe, path
   encoding, log location, network errors, and the answer to a HotAdd-only list on a host that is not a VMware VM.
 - **Documents.** README, the user guide, KNOWN-DIFFERENCES and the compatibility matrix gain Windows sections;
   COMPATIBILITY.md keeps one row per function, with the Windows status in its notes.
@@ -195,14 +198,14 @@ To be applied with the first Windows build, in one revision:
 
 1. **Platform split.** Build tags and per-system files as listed above; `GOOS=windows go vet ./...` joins
    `make check`. The Linux gates stay green, and the Linux library's behaviour does not change.
-2. **Windows facts.** The observations ABI-W001 and on, with VDDK 8.0.3 for the interface and VDDK 9.1 for
+2. **Windows facts.** The observations ABI-A001 and on, with VDDK 8.0.3 for the interface and VDDK 9.1 for
    behaviour, on a Hyper-V test host.
 3. **The DLL.** The toolchain in the container, the Windows primitives in `shim.c`, the module definition file,
    the header's packing and the layout pins, the version resource, the PE gate, `make lib-windows` and the
    repro check.
-4. **Tests on the Hyper-V hosts.** Conformance against the recorded transcript, the swap test with the sample
-   program, `vixcopy` and `vixmulti` over NBDSSL and NBD, reads and writes, through vCenter and on an ESXi host
-   directly, compared with VDDK 9.1 on the same host. A load test takes the place of `make fork-test`: it loads
+4. **Tests on the Hyper-V hosts.** Conformance against the recorded transcript, the swap test with nbdkit,
+   `vixcopy` and `vixmulti` over NBDSSL and NBD, reads and writes, through vCenter and on an ESXi host directly,
+   compared with VDDK 9.1 on the same host. A load test takes the place of `make fork-test`: it loads
    the DLL, calls it from several threads, and frees it.
 5. **Kits and documents.** The Windows kits, the SBOM entry for the DLL, the documents and the contract text
    above, in one change with the first Windows build.

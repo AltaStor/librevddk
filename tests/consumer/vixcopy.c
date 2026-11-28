@@ -1,5 +1,6 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -25,29 +26,38 @@
  * Local file (reference only; used to self-test the tool):
  *   vixcopy --local --disk /path/disk.vmdk ...
  *
- * Secrets are read from a file, never from the command line, and are wiped
- * from memory after ConnectEx. Exit status: 0 success, 1 usage, 2 VixDiskLib
+ * Secrets are read from a file, or from standard input with
+ * --password-file -, never from the command line, and are wiped from memory
+ * after ConnectEx. On Windows the program is linked with vixDiskLib.lib, and
+ * the DLL next to it is the one that runs (D-A007). Exit status: 0 success, 1 usage, 2 VixDiskLib
  * error, 3 local I/O error, 4 transport mismatch, 5 interrupted.
  */
 #define _GNU_SOURCE
-#include <dlfcn.h>
+#define _FILE_OFFSET_BITS 64
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <link.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/resource.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <psapi.h>
+#else
+#include <dlfcn.h>
+#include <link.h>
+#include <sys/resource.h>
+#endif
 
 #include "openvix/vixdisklib_abi.h"
 #include "sha256.h"
+#include "../winport.h"
 
 struct opts {
    const char *server, *thumbprint, *user, *password_file, *vm, *snapshot;
@@ -207,21 +217,26 @@ static void parse(int argc, char **argv, struct opts *o)
 
 static char *read_secret(const char *path)
 {
-   struct stat st;
-   FILE *f = fopen(path, "re");
+   int from_stdin = strcmp(path, "-") == 0;
+   FILE *f = from_stdin ? stdin : fopen(path, FOPEN_R);
    if (f == NULL) {
       fprintf(stderr, "vixcopy: cannot open password file: %s\n", strerror(errno));
       exit(1);
    }
-   if (fstat(fileno(f), &st) == 0 && (st.st_mode & 077) != 0) {
+#ifndef _WIN32
+   struct stat st;
+   if (!from_stdin && fstat(fileno(f), &st) == 0 && (st.st_mode & 077) != 0) {
       fprintf(stderr, "vixcopy: warning: password file is accessible by group/others\n");
    }
+#endif
    char *buf = calloc(1, 4096);
    if (buf == NULL || fgets(buf, 4096, f) == NULL) {
       fprintf(stderr, "vixcopy: password file is empty\n");
       exit(1);
    }
-   fclose(f);
+   if (!from_stdin) {
+      fclose(f);
+   }
    buf[strcspn(buf, "\r\n")] = '\0';
    return buf;
 }
@@ -230,7 +245,7 @@ static int file_sha256(const char *path, char hex[65])
 {
    uint8_t d[32], buf[65536];
    sha256_ctx c;
-   int fd = open(path, O_RDONLY | O_CLOEXEC);
+   int fd = open(path, O_RDONLY | O_CLOEXEC | O_BINARY);
    if (fd < 0) {
       return -1;
    }
@@ -323,7 +338,7 @@ static void json_str(FILE *f, const char *k, const char *v, int last)
 
 static void write_summary(const struct opts *o, const struct result *r)
 {
-   FILE *f = o->summary ? fopen(o->summary, "we") : stdout;
+   FILE *f = o->summary ? fopen(o->summary, FOPEN_W) : stdout;
    if (f == NULL) {
       fprintf(stderr, "vixcopy: cannot write summary: %s\n", strerror(errno));
       return;
@@ -401,12 +416,25 @@ static void write_summary(const struct opts *o, const struct result *r)
       fprintf(f, "  \"random_reads_per_s\": %.1f,\n", r->t_copy > 0 ? r->random_done / r->t_copy : 0.0);
    }
    {
+#ifdef _WIN32
+      /* The process's times in 100 ns units, and its peak working set. */
+      FILETIME created, ended, kernel, user;
+      PROCESS_MEMORY_COUNTERS pm = {.cb = sizeof pm};
+      if (GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user) &&
+          K32GetProcessMemoryInfo(GetCurrentProcess(), &pm, sizeof pm)) {
+         double u = (double)(((unsigned long long)user.dwHighDateTime << 32) | user.dwLowDateTime) / 1e7;
+         double k = (double)(((unsigned long long)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime) / 1e7;
+         fprintf(f, "  \"cpu_user_seconds\": %.3f,\n  \"cpu_system_seconds\": %.3f,\n  \"max_rss_kib\": %ld,\n",
+                 u, k, (long)(pm.PeakWorkingSetSize / 1024));
+      }
+#else
       struct rusage ru;
       if (getrusage(RUSAGE_SELF, &ru) == 0) {
          fprintf(f, "  \"cpu_user_seconds\": %.3f,\n  \"cpu_system_seconds\": %.3f,\n  \"max_rss_kib\": %ld,\n",
                  ru.ru_utime.tv_sec + ru.ru_utime.tv_usec / 1e6, ru.ru_stime.tv_sec + ru.ru_stime.tv_usec / 1e6,
                  ru.ru_maxrss);
       }
+#endif
    }
    if (r->async_depth > 0) {
       fprintf(f, "  \"async_depth\": %u,\n", r->async_depth);
@@ -633,7 +661,7 @@ static void copy_threads(VixDiskLibHandle disk, const struct opts *o, struct res
          r->failed_step = "OutputWrite";
          r->exit_code = 3;
       }
-      free(w[i].buf);
+      free_aligned(w[i].buf);
    }
    if (g_stop && r->exit_code == 0) {
       r->failed_step = "Interrupted";
@@ -758,7 +786,7 @@ static void copy_random(VixDiskLibHandle disk, const struct opts *o, struct resu
       if (w[i].err != VIX_OK && r->exit_code == 0) {
          fail_vix(r, "Read", w[i].err);
       }
-      free(w[i].buf);
+      free_aligned(w[i].buf);
    }
    r->random_done = k;
    if (k > 0) {
@@ -933,7 +961,7 @@ drain:
       return;
    }
    for (unsigned i = 0; i < q; i++) {
-      free(slots[i].buf);
+      free_aligned(slots[i].buf);
    }
    free(slots);
 }
@@ -1111,7 +1139,7 @@ static void mixed_probe(VixDiskLibHandle disk, struct result *r)
 static void copy_extents(VixDiskLibHandle disk, const struct opts *o, struct result *r,
                          uint8_t *buf, int outfd)
 {
-   FILE *f = fopen(o->extents, "re");
+   FILE *f = fopen(o->extents, FOPEN_R);
    if (f == NULL) {
       fprintf(stderr, "vixcopy: cannot open %s: %s\n", o->extents, strerror(errno));
       r->failed_step = "ExtentsFile";
@@ -1241,7 +1269,7 @@ static void *thread_extents(void *arg)
 
 static void copy_extents_threads(VixDiskLibHandle disk, const struct opts *o, struct result *r, int outfd)
 {
-   FILE *f = fopen(o->extents, "re");
+   FILE *f = fopen(o->extents, FOPEN_R);
    if (f == NULL) {
       fprintf(stderr, "vixcopy: cannot open %s: %s\n", o->extents, strerror(errno));
       r->failed_step = "ExtentsFile";
@@ -1321,7 +1349,7 @@ static void copy_extents_threads(VixDiskLibHandle disk, const struct opts *o, st
          r->failed_step = "OutputWrite";
          r->exit_code = 3;
       }
-      free(w[i].buf);
+      free_aligned(w[i].buf);
    }
    if (g_stop && r->exit_code == 0) {
       r->failed_step = "Interrupted";
@@ -1341,20 +1369,37 @@ int main(int argc, char **argv)
    memset(&r, 0, sizeof r);
    parse(argc, argv, &o);
 
+#ifdef _WIN32
+   signal(SIGINT, on_signal);
+   signal(SIGTERM, on_signal);
+#else
    struct sigaction sa;
    memset(&sa, 0, sizeof sa);
    sa.sa_handler = on_signal;
    sigaction(SIGINT, &sa, NULL);
    sigaction(SIGTERM, &sa, NULL);
+#endif
 
    if (o.log != NULL) {
-      g_log = fopen(o.log, "we");
+      g_log = fopen(o.log, FOPEN_W);
    }
    g_log_tag = o.log_tag;
 
    /* Which library did the dynamic linker actually give us? Ask for the
     * already-loaded object by SONAME and read its path from the link map
     * (a function address may resolve to this executable's PLT stub). */
+#ifdef _WIN32
+   /* On Windows the loader names the DLL it loaded for vixDiskLib.lib. */
+   HMODULE self = GetModuleHandleA("vixDiskLib.dll");
+   if (self != NULL && GetModuleFileNameA(self, r.lib_path, sizeof r.lib_path) > 0) {
+      if (_fullpath(r.lib_real, r.lib_path, sizeof r.lib_real) == NULL) {
+         r.lib_real[0] = '\0';
+      }
+      if (file_sha256(r.lib_real[0] ? r.lib_real : r.lib_path, r.lib_sha) != 0) {
+         r.lib_sha[0] = '\0';
+      }
+   }
+#else
    void *self = dlopen("libvixDiskLib.so.8.0.3", RTLD_NOW | RTLD_NOLOAD);
    struct link_map *lm = NULL;
    if (self != NULL && dlinfo(self, RTLD_DI_LINKMAP, &lm) == 0 && lm != NULL &&
@@ -1370,6 +1415,7 @@ int main(int argc, char **argv)
    if (self != NULL) {
       dlclose(self);
    }
+#endif
 
    /* VIXTEST_INIT_VERSION=7.0 asks for the VDDK 7 interface, which VDDK
     * 7.0.3 requires; kept for the record, 7.0.3 is no longer used (D-0046;
@@ -1515,7 +1561,7 @@ int main(int argc, char **argv)
       sha256_ctx qc;
       uint8_t qd[32];
       sha256_init(&qc);
-      FILE *ql = o.qab_list ? fopen(o.qab_list, "w") : NULL;
+      FILE *ql = o.qab_list ? fopen(o.qab_list, FOPEN_W) : NULL;
       r.qab_done = 1;
       t = now();
       const VixDiskLibSectorType chunk = o.qab_chunk ? o.qab_chunk : 128;
@@ -1589,7 +1635,7 @@ int main(int argc, char **argv)
 
    if (o.out != NULL) {
       /* With --extents the image is patched in place, not recreated. */
-      outfd = open(o.out, O_WRONLY | O_CREAT | O_CLOEXEC | (o.extents ? 0 : O_TRUNC), 0600);
+      outfd = open(o.out, O_WRONLY | O_CREAT | O_CLOEXEC | O_BINARY | (o.extents ? 0 : O_TRUNC), 0600);
       if (outfd < 0) {
          fprintf(stderr, "vixcopy: cannot create %s: %s\n", o.out, strerror(errno));
          r.failed_step = "OutputOpen";
@@ -1689,7 +1735,7 @@ done:
    r.t_close = now() - t;
    r.t_total = now() - t0;
    free(password);
-   free(buf);
+   free_aligned(buf);
    write_summary(&o, &r);
    if (g_log != NULL) {
       fclose(g_log);

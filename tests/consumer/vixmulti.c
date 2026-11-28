@@ -1,5 +1,6 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -27,21 +28,28 @@
  * copier writing its block). S seconds after the last Open the disks are
  * closed one by one while the others are still read. No hashing; the
  * summary has each disk's open and close time.
+ *
+ * --password-file - reads the password from standard input. On Windows the
+ * program is linked with vixDiskLib.lib, and the DLL next to it is the one
+ * that runs (D-A007).
  */
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
-#include <link.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifndef _WIN32
+#include <dlfcn.h>
+#include <link.h>
+#endif
 
 #include "openvix/vixdisklib_abi.h"
 #include "sha256.h"
+#include "../winport.h"
 
 #define MAX_DISKS 16
 
@@ -71,6 +79,19 @@ static void log_cb(const char *fmt, va_list ap)
    }
 }
 
+/* A string as a JSON value: a Windows path has backslashes. */
+static void json_str(FILE *f, const char *s)
+{
+   fputc('"', f);
+   for (; *s != '\0'; s++) {
+      if (*s == '"' || *s == '\\') {
+         fputc('\\', f);
+      }
+      fputc(*s, f);
+   }
+   fputc('"', f);
+}
+
 static double now(void)
 {
    struct timespec ts;
@@ -80,13 +101,16 @@ static double now(void)
 
 static char *read_secret(const char *path)
 {
-   FILE *f = fopen(path, "re");
+   int from_stdin = strcmp(path, "-") == 0;
+   FILE *f = from_stdin ? stdin : fopen(path, FOPEN_R);
    char *buf = calloc(1, 4096);
    if (f == NULL || buf == NULL || fgets(buf, 4096, f) == NULL) {
       fprintf(stderr, "vixmulti: cannot read password file\n");
       exit(1);
    }
-   fclose(f);
+   if (!from_stdin) {
+      fclose(f);
+   }
    buf[strcspn(buf, "\r\n")] = '\0';
    return buf;
 }
@@ -120,7 +144,7 @@ static void *loop_reader(void *arg)
       }
    }
    d->t_read = now() - t;
-   free(buf);
+   free_aligned(buf);
    return NULL;
 }
 
@@ -152,7 +176,7 @@ static void *reader(void *arg)
       sha256_final(&c, dig);
       sha256_hex(dig, d->sha);
    }
-   free(buf);
+   free_aligned(buf);
    return NULL;
 }
 
@@ -196,7 +220,7 @@ int main(int argc, char **argv)
       return 1;
    }
    if (log != NULL) {
-      g_log = fopen(log, "we");
+      g_log = fopen(log, FOPEN_W);
    }
 
    int rc = 0;
@@ -206,11 +230,18 @@ int main(int argc, char **argv)
       return 2;
    }
    char lib_path[PATH_MAX] = "";
+#ifdef _WIN32
+   HMODULE self = GetModuleHandleA("vixDiskLib.dll");
+   if (self != NULL) {
+      GetModuleFileNameA(self, lib_path, sizeof lib_path);
+   }
+#else
    void *self = dlopen("libvixDiskLib.so.8.0.3", RTLD_NOW | RTLD_NOLOAD);
    struct link_map *lm = NULL;
    if (self != NULL && dlinfo(self, RTLD_DI_LINKMAP, &lm) == 0 && lm != NULL) {
       snprintf(lib_path, sizeof lib_path, "%s", lm->l_name);
    }
+#endif
 
    char *password = read_secret(pwfile);
    char vmx[256];
@@ -335,13 +366,14 @@ disconnect:;
       rc = 2;
    }
 
-   FILE *f = summary ? fopen(summary, "we") : stdout;
+   FILE *f = summary ? fopen(summary, FOPEN_W) : stdout;
    if (f == NULL) {
       f = stdout;
    }
    uint64_t total = 0;
-   fprintf(f, "{\n  \"library_path\": \"%s\",\n  \"seconds_connect\": %.3f,\n  \"seconds_parallel_read\": %.3f,\n  \"disks\": [\n",
-           lib_path, t_connect, t_par);
+   fprintf(f, "{\n  \"library_path\": ");
+   json_str(f, lib_path);
+   fprintf(f, ",\n  \"seconds_connect\": %.3f,\n  \"seconds_parallel_read\": %.3f,\n  \"disks\": [\n", t_connect, t_par);
    for (int i = 0; i < nd; i++) {
       struct disk *d = &disks[i];
       total += d->bytes;

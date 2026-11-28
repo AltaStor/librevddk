@@ -30,6 +30,9 @@
 #   make check-windows build/windows/vixDiskLib.dll and vixDiskLib.lib, go vet
 #                      with cgo for Windows, the PE gate and the layout probe
 #   make repro-windows two clean builds of the DLL must be byte-identical
+#   make nbdkit-windows
+#                      build/windows/nbdkit: nbdkit and its VDDK plugin for the
+#                      Windows tests (OPENVIX_SOURCES_DIR holds the tarballs)
 
 SHELL       := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
@@ -64,7 +67,7 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
 .PHONY: all check devkit lib vet vet-windows check-windows lib-windows vet-windows-cgo pe-gate repro-windows \
-        windows-tests fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
+        windows-tests nbdkit-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
@@ -363,8 +366,22 @@ pe-gate: lib-windows $(BINDIR)/ovxtool
 
 # Test programs for a Windows host. The layout probe is built against this project's declarations, and its output
 # must equal abi/vddk-8.0.3-win64/layout.json. winload loads the DLL, calls it from several threads and frees it.
-# compat_build is linked with the import library, as a consumer is.
-windows-tests: $(WIN_DIR)/layout_probe.exe $(WIN_DIR)/winload.exe $(WIN_DIR)/compat_build.exe
+# compat_build is linked with the import library, as a consumer is. conformance loads the library it is given;
+# vixcopy and vixmulti are linked with the import library and run the DLL next to them, with threads from
+# mingw-w64's winpthreads linked in.
+WIN_CONSUMERS := $(WIN_DIR)/conformance.exe $(WIN_DIR)/vixcopy.exe $(WIN_DIR)/vixmulti.exe
+windows-tests: $(WIN_DIR)/layout_probe.exe $(WIN_DIR)/winload.exe $(WIN_DIR)/compat_build.exe $(WIN_CONSUMERS)
+
+$(WIN_DIR)/conformance.exe: tests/abi/conformance.c tests/winport.h include/openvix/vixdisklib_abi.h
+	@mkdir -p $(WIN_DIR)
+	$(WIN_CROSS)gcc $(CFLAGS_TEST) -Wl,--no-insert-timestamp -o $@ $<
+
+$(WIN_DIR)/vixcopy.exe $(WIN_DIR)/vixmulti.exe: $(WIN_DIR)/%.exe: tests/consumer/%.c tests/consumer/sha256.c \
+                                                tests/consumer/sha256.h tests/winport.h \
+                                                include/openvix/vixdisklib_abi.h $(WIN_IMPLIB)
+	@mkdir -p $(WIN_DIR)
+	$(WIN_CROSS)gcc $(CFLAGS_TEST) -static -Wl,--no-insert-timestamp -o $@ $< tests/consumer/sha256.c \
+	  $(WIN_IMPLIB) -lpthread
 
 $(WIN_DIR)/layout_probe.exe: tests/abi/layout_probe.c include/openvix/vixdisklib_abi.h
 	@mkdir -p $(WIN_DIR)
@@ -380,6 +397,10 @@ $(WIN_DIR)/compat_build.exe: tests/consumer/compat_build.c include/vixDiskLib.h 
 	sed -n 's/^#define \(VIX_E_[A-Z0-9_]*\) .*/CODE(\1)/p' include/vixDiskLib.h > $(WIN_TMP)/compat_codes.inc
 	$(WIN_CROSS)gcc $(CFLAGS_TEST) -I$(WIN_TMP) -Wl,--no-insert-timestamp -o $@ tests/consumer/compat_build.c \
 	  $(WIN_IMPLIB)
+
+# nbdkit with its VDDK plugin for a Windows host, from the source tarballs that OPENVIX_SOURCES_DIR names.
+nbdkit-windows:
+	tests/nbdkit/build-windows.sh /sources $(WIN_DIR)/nbdkit
 
 repro-windows:
 	rm -rf $(OUT)/repro-win-a $(OUT)/repro-win-b

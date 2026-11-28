@@ -1,5 +1,6 @@
 /*
  * Copyright 2026 Andrija Panic and the OpenVDDK contributors
+ * Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -16,14 +17,15 @@
  * Every case runs in a fresh child process that loads the library itself
  * (the parent never does, so fork is safe), with its own working directory,
  * stdout/stderr captured to a per-case log, and a watchdog. A crash or hang
- * is a recorded result, not a harness failure.
+ * is a recorded result, not a harness failure. On Windows the child is this
+ * program started again for one case, and the parent keeps the watch
+ * (D-A007).
  *
  * Transcript: one record per line, "case=<name> key=value ...". Values that
  * legitimately differ between implementations (pointers, message text) are
  * normalized or emitted under keys the comparator treats as informational.
  */
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -33,10 +35,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <dlfcn.h>
+#include <sys/wait.h>
+#endif
 
 #include "openvix/vixdisklib_abi.h"
+#include "../winport.h"
 
 #define CASE_TIMEOUT_SECONDS 60
 
@@ -59,7 +65,11 @@ static void rec(const char *fmt, ...)
    if (n < 0) {
       return;
    }
-   dprintf(g_rec, "case=%s %s\n", g_case, buf);
+   char line[1200];
+   n = snprintf(line, sizeof line, "case=%s %s\n", g_case, buf);
+   if (n > 0 && write(g_rec, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1) < 0) {
+      return;
+   }
 }
 
 static void rec_rc(const char *step, VixError rc)
@@ -396,7 +406,7 @@ static void init_with_config(const char *contents, size_t len)
 {
    const char *path = "vixdisklib-test.conf";
    if (contents != NULL) {
-      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+      int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0600);
       if (fd < 0 || write(fd, contents, len) != (ssize_t)len) {
          rec("step=setup error=%d", errno);
          return;
@@ -658,6 +668,8 @@ static const struct testcase k_cases[] = {
    CASE("preinit.connectex-empty-params", case_preinit_connectex_params),
 };
 
+#ifndef _WIN32
+
 static const char *signame(int sig)
 {
    switch (sig) {
@@ -728,10 +740,100 @@ static int run_case(const struct testcase *tc, const char *root)
    return 0;
 }
 
+#else
+
+static const char *g_self;   /* this program, started again for each case */
+
+/* The exceptions that end a process, by the names of the signals they raise on Linux. */
+static const char *exception_name(DWORD code)
+{
+   switch (code) {
+   case 0xC0000005: return "SIGSEGV";  /* access violation */
+   case 0xC00000FD: return "SIGSEGV";  /* stack overflow */
+   case 0xC000001D: return "SIGILL";   /* illegal instruction */
+   case 0xC0000094: return "SIGFPE";   /* integer division by zero */
+   case 0xC0000409: return "SIGABRT";  /* fast fail, as abort raises it */
+   case 0x80000003: return "SIGTRAP";  /* breakpoint */
+   default:         return "exception";
+   }
+}
+
+static void child(const struct testcase *tc, const char *workdir)
+{
+   g_case = tc->name;
+   g_rec = dup(1);
+   if (g_rec < 0 || chdir(workdir) != 0) {
+      _exit(2);
+   }
+   _setmode(g_rec, _O_BINARY);
+   /* Library chatter goes to a per-case log, never into the transcript. */
+   int log = open("library-output.log", O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0600);
+   if (log >= 0) {
+      dup2(log, 1);
+      dup2(log, 2);
+      close(log);
+   }
+   g_dl = dlopen(g_lib, RTLD_NOW | RTLD_LOCAL);
+   if (g_dl == NULL) {
+      rec("step=dlopen error=\"%s\"", dlerror());
+      _exit(2);
+   }
+   tc->fn();
+   _exit(0);
+}
+
+static int run_case(const struct testcase *tc, const char *root)
+{
+   char workdir[4096], cmd[8192];
+   snprintf(workdir, sizeof workdir, "%s/%s", root, tc->name);
+   if (mkdir(workdir, 0700) != 0 && errno != EEXIST) {
+      fprintf(stderr, "conformance: mkdir %s: %s\n", workdir, strerror(errno));
+      return -1;
+   }
+   int n = snprintf(cmd, sizeof cmd, "\"%s\" -lib \"%s\" -client %u.%u -workdir \"%s\" -child %s", g_self, g_lib,
+                    g_major, g_minor, root, tc->name);
+   if (g_libdir != NULL) {
+      n += snprintf(cmd + n, sizeof cmd - (size_t)n, " -libdir \"%s\"", g_libdir);
+   }
+   fflush(NULL);
+   STARTUPINFOA si = {.cb = sizeof si};
+   PROCESS_INFORMATION pi;
+   if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
+      fprintf(stderr, "conformance: start %s: error %lu\n", tc->name, GetLastError());
+      return -1;
+   }
+   g_case = tc->name;
+   DWORD code = 0;
+   if (WaitForSingleObject(pi.hProcess, CASE_TIMEOUT_SECONDS * 1000) == WAIT_TIMEOUT) {
+      TerminateProcess(pi.hProcess, 1);
+      WaitForSingleObject(pi.hProcess, INFINITE);
+      rec("status=timeout");
+   } else if (!GetExitCodeProcess(pi.hProcess, &code)) {
+      rec("status=unknown");
+   } else if (code >= 0x80000000) {
+      rec("status=%s info.code=0x%08lx", exception_name(code), (unsigned long)code);
+   } else {
+      rec("status=exit:%lu", (unsigned long)code);
+   }
+   CloseHandle(pi.hThread);
+   CloseHandle(pi.hProcess);
+   return 0;
+}
+
+#endif
+
 int main(int argc, char **argv)
 {
    const char *only = NULL;
    const char *root = "conformance-work";
+#ifdef _WIN32
+   const char *child_case = NULL;
+   g_self = argv[0];
+   /* A crash is a recorded result: no error dialog waits for a person. */
+   SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+   _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+   _setmode(1, _O_BINARY);
+#endif
 
    for (int i = 1; i < argc; i++) {
       if (!strcmp(argv[i], "-lib") && i + 1 < argc) {
@@ -747,6 +849,10 @@ int main(int argc, char **argv)
          only = argv[++i];
       } else if (!strcmp(argv[i], "-workdir") && i + 1 < argc) {
          root = argv[++i];
+#ifdef _WIN32
+      } else if (!strcmp(argv[i], "-child") && i + 1 < argc) {
+         child_case = argv[++i];
+#endif
       } else if (!strcmp(argv[i], "-list")) {
          for (size_t k = 0; k < sizeof k_cases / sizeof k_cases[0]; k++) {
             puts(k_cases[k].name);
@@ -761,11 +867,31 @@ int main(int argc, char **argv)
       fprintf(stderr, "conformance: -lib is required\n");
       return 2;
    }
+#ifdef _WIN32
+   /* The children run in their case folders: the paths they get are absolute. */
+   static char lib_full[MAX_PATH], libdir_full[MAX_PATH];
+   if (_fullpath(lib_full, g_lib, sizeof lib_full) != NULL) {
+      g_lib = lib_full;
+   }
+   if (g_libdir != NULL && _fullpath(libdir_full, g_libdir, sizeof libdir_full) != NULL) {
+      g_libdir = libdir_full;
+   }
+   if (child_case != NULL) {
+      for (size_t k = 0; k < sizeof k_cases / sizeof k_cases[0]; k++) {
+         if (strcmp(child_case, k_cases[k].name) == 0) {
+            char workdir[4096];
+            snprintf(workdir, sizeof workdir, "%s/%s", root, k_cases[k].name);
+            child(&k_cases[k], workdir);
+         }
+      }
+      return 2;
+   }
+#endif
    if (mkdir(root, 0700) != 0 && errno != EEXIST) {
       fprintf(stderr, "conformance: mkdir %s: %s\n", root, strerror(errno));
       return 2;
    }
-   g_rec = STDOUT_FILENO;
+   g_rec = 1;
    int ran = 0;
    for (size_t k = 0; k < sizeof k_cases / sizeof k_cases[0]; k++) {
       if (only != NULL && strcmp(only, k_cases[k].name) != 0) {

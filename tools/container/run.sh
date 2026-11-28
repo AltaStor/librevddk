@@ -55,6 +55,10 @@ if [[ -n "${OPENVIX_REF_DIR:-}" ]]; then
   # Reference VDDK: test input only, mounted read-only, never a build input.
   args+=(-v "$OPENVIX_REF_DIR:/ref:ro" -e OPENVIX_REF_DIR=/ref)
 fi
+if [[ -n "${OPENVIX_SOURCES_DIR:-}" ]]; then
+  # Source tarballs of test tools, such as nbdkit for the Windows tests; mounted read-only.
+  args+=(-v "$OPENVIX_SOURCES_DIR:/sources:ro")
+fi
 if [[ -t 0 && -t 1 ]]; then
   args+=(-it)
 fi
