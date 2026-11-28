@@ -47,14 +47,15 @@ file listed here.
 | internal/lifecycle/lifecycle.go:102 | WARN | `OpenVDDK.trace.file %q not used: %v` | the configured log file cannot be opened |
 | internal/core/core.go:1170 | WARN | `OpenVDDK.hotadd.readAheadKB = %q is not 0 or a multiple of 4 up to 65536; using %d` | HotAdd Open with an invalid value |
 | internal/core/core.go:1178 | WARN | `OpenVDDK.hotadd.readAheadDepth = %q is not 1 to 64; using %d` | same |
-| internal/core/nbd.go:137 | WARN | `OpenVDDK.nbd.inFlight = %q is not 1 to 64; using %d` | Open over NBD or NBDSSL with an invalid value (D-0037) |
-| internal/core/nbd.go:144 | WARN | `OpenVDDK.nbd.sessions = %q is not 1 to 16; using %d` | same (D-0045) |
-| internal/core/nbd.go:169 | WARN | `vixDiskLib.nfcAio.Session.BufSizeIn64KB = %q is not 1 to 32; the host's default is used` | Open over NBD or NBDSSL with VMware's documented key out of its range (D-0048) |
-| internal/core/nbd.go:200 | WARN | `vixDiskLib.nfcAio.Session.BufCount = %q is not 1 to 16; the host's default is used` | same (D-0048) |
-| internal/core/nbd.go:176 | WARN | `vixDiskLib.nfc.ReadTimeoutMs = %q is not a positive number of milliseconds; the default is used` | Open over NBD or NBDSSL with VMware's key not a positive number (D-0049) |
-| internal/core/nbd.go:192 | WARN | `%s = %q is not a positive number of bytes; the default is used` | the same for one of the four `vixDiskLib.nfcAio.SocketOption` keys (D-0049) |
-| internal/core/nbd.go:155 | WARN | `OpenVDDK.nbd.readAheadKB = %q is not valid; using %d` | same |
-| internal/core/nbd.go:162 | WARN | `OpenVDDK.nbd.readAheadDepth = %q is not 1 to 64; using %d` | same |
+| internal/core/nbd.go:140 | WARN | `OpenVDDK.nbd.inFlight = %q is not 1 to 64; using %d` | Open over NBD or NBDSSL with an invalid value (D-0037) |
+| internal/core/nbd.go:147 | WARN | `OpenVDDK.nbd.write.inFlight = %q is not 1 to 64; using %d` | same (D-A008) |
+| internal/core/nbd.go:154 | WARN | `OpenVDDK.nbd.sessions = %q is not 1 to 16; using %d` | same (D-0045) |
+| internal/core/nbd.go:179 | WARN | `vixDiskLib.nfcAio.Session.BufSizeIn64KB = %q is not 1 to 32; the host's default is used` | Open over NBD or NBDSSL with VMware's documented key out of its range (D-0048) |
+| internal/core/nbd.go:210 | WARN | `vixDiskLib.nfcAio.Session.BufCount = %q is not 1 to 16; the host's default is used` | same (D-0048) |
+| internal/core/nbd.go:186 | WARN | `vixDiskLib.nfc.ReadTimeoutMs = %q is not a positive number of milliseconds; the default is used` | Open over NBD or NBDSSL with VMware's key not a positive number (D-0049) |
+| internal/core/nbd.go:202 | WARN | `%s = %q is not a positive number of bytes; the default is used` | the same for one of the four `vixDiskLib.nfcAio.SocketOption` keys (D-0049) |
+| internal/core/nbd.go:165 | WARN | `OpenVDDK.nbd.readAheadKB = %q is not valid; using %d` | same |
+| internal/core/nbd.go:172 | WARN | `OpenVDDK.nbd.readAheadDepth = %q is not 1 to 64; using %d` | same |
 | internal/core/core.go:1194 | WARN | `OpenVDDK.hotadd.reconfigureReads = %q is not 0 to 64; using %d` | same (D-0024) |
 
 ### `VixDiskLib_ConnectEx`
@@ -97,19 +98,19 @@ file listed here.
 | internal/hotadd/hotadd.go:830 | LOG | `HotAdd: releasing %s in the guest: %v` | rollback or recovery could not release the guest device |
 | internal/core/core.go:666 | LOG | `HotAdd: open timing for %s: login=… … total=…` | Open succeeded |
 | internal/core/core.go:668 | LOG | `%s: open timing for %s: login=… … total=…` | Open succeeded over NBD or NBDSSL (the transport first) |
-| internal/core/nbd.go:311 | LOG | `%s: opened over %s through %s (NFC version %d)` | Open over NBD or NBDSSL: the transport, the host address used and its NFC version |
-| internal/core/nbd.go:319 | LOG | `%s: reads spread over %d NFC sessions` | Open over NBD or NBDSSL with `OpenVDDK.nbd.sessions` above 1: the sessions the disk is open in (D-0045) |
-| internal/core/nbd.go:285 | LOG | `%s: open for writing in one NFC session; OpenVDDK.nbd.sessions = %d applies to reads` | Open for writing over NBD or NBDSSL when `OpenVDDK.nbd.sessions` is above 1 (D-A002) |
-| internal/core/nbd.go:313 | WARN | `%s: open for writing over %s through %s` | every Open for writing over NBDSSL or NBD: the transport and the host (D-A002) |
-| internal/core/nbd.go:315 | WARN | `%s: NBD carries the data written in clear text: on the network it can be read and changed; NBDSSL encrypts it` | every Open for writing over NBD (D-A002) |
-| internal/core/nbd.go:263 | LOG | `%s: NFC read timeout %v, socket buffers %d/%d bytes, the host's asked %d/%d bytes (0: the default; the host's at most %d)` | Open over NBD or NBDSSL when the configuration sets `vixDiskLib.nfc.ReadTimeoutMs` or a `vixDiskLib.nfcAio.SocketOption` key (D-0049) |
-| internal/core/nbd.go:267 | LOG | `%s: NFC AIO buffers asked of the host: size %d KiB, count %d (0: the host's default)` | Open over NBD or NBDSSL when the configuration sets `vixDiskLib.nfcAio.Session.BufSizeIn64KB` or `.BufCount` (D-0048) |
-| internal/core/nbd.go:295 | WARN | `%s: NFC session %d of %d not opened (%v); reading in %d` | Open over NBD or NBDSSL when a further session cannot be opened (ticket, connection or the host's open refused); Open succeeds with the sessions already open (D-0045) |
-| internal/core/nbd.go:239 | WARN | `%s: this CPU gives the library no AES instructions, so NBDSSL decrypts in software and reads several times more slowly; give this virtual machine the host's CPU features (for example libvirt's host-passthrough or host-model CPU mode)` | Open over NBDSSL on a CPU whose AES instructions Go's crypto does not see (NBD-0023) |
-| internal/core/nbd.go:246 | WARN | `%s: %s refused AES-128-GCM alone for the NFC stream; connecting again with the full cipher list` | Open over NBDSSL on such a CPU when the host refuses the AES-128-GCM offer for the data stream; a new ticket, the full list, never clear-text NBD for this reason |
-| internal/core/nbd.go:233 | LOG | `%s: the disk is encrypted, so the host accepts it only over an encrypted NFC stream; NBD was asked for, …` | Open over NBD of an encrypted disk (its backing has a key ID): the stream is encrypted as with NBDSSL and the transport is reported as NBD, as VMware's library does (NBD-0034) |
-| internal/core/nbd.go:257 | LOG | `%s: NFC stream encrypted with %s` | Open over NBDSSL: the data stream's TLS version and cipher suite |
-| internal/core/nbd.go:260 | LOG | `%s: reads ask the host to leave zero data out (skipz)` | Open over NBD or NBDSSL when the application opened with `VIXDISKLIB_FLAG_OPEN_COMPRESSION_SKIPZ` (NET-0004) |
+| internal/core/nbd.go:325 | LOG | `%s: opened over %s through %s (NFC version %d)` | Open over NBD or NBDSSL: the transport, the host address used and its NFC version |
+| internal/core/nbd.go:333 | LOG | `%s: reads spread over %d NFC sessions` | Open over NBD or NBDSSL with `OpenVDDK.nbd.sessions` above 1: the sessions the disk is open in (D-0045) |
+| internal/core/nbd.go:299 | LOG | `%s: open for writing in one NFC session; OpenVDDK.nbd.sessions = %d applies to reads` | Open for writing over NBD or NBDSSL when `OpenVDDK.nbd.sessions` is above 1 (D-A002) |
+| internal/core/nbd.go:327 | WARN | `%s: open for writing over %s through %s` | every Open for writing over NBDSSL or NBD: the transport and the host (D-A002) |
+| internal/core/nbd.go:329 | WARN | `%s: NBD carries the data written in clear text: on the network it can be read and changed; NBDSSL encrypts it` | every Open for writing over NBD (D-A002) |
+| internal/core/nbd.go:277 | LOG | `%s: NFC read timeout %v, socket buffers %d/%d bytes, the host's asked %d/%d bytes (0: the default; the host's at most %d)` | Open over NBD or NBDSSL when the configuration sets `vixDiskLib.nfc.ReadTimeoutMs` or a `vixDiskLib.nfcAio.SocketOption` key (D-0049) |
+| internal/core/nbd.go:281 | LOG | `%s: NFC AIO buffers asked of the host: size %d KiB, count %d (0: the host's default)` | Open over NBD or NBDSSL when the configuration sets `vixDiskLib.nfcAio.Session.BufSizeIn64KB` or `.BufCount` (D-0048) |
+| internal/core/nbd.go:309 | WARN | `%s: NFC session %d of %d not opened (%v); reading in %d` | Open over NBD or NBDSSL when a further session cannot be opened (ticket, connection or the host's open refused); Open succeeds with the sessions already open (D-0045) |
+| internal/core/nbd.go:253 | WARN | `%s: this CPU gives the library no AES instructions, so NBDSSL decrypts in software and reads several times more slowly; give this virtual machine the host's CPU features (for example libvirt's host-passthrough or host-model CPU mode)` | Open over NBDSSL on a CPU whose AES instructions Go's crypto does not see (NBD-0023) |
+| internal/core/nbd.go:260 | WARN | `%s: %s refused AES-128-GCM alone for the NFC stream; connecting again with the full cipher list` | Open over NBDSSL on such a CPU when the host refuses the AES-128-GCM offer for the data stream; a new ticket, the full list, never clear-text NBD for this reason |
+| internal/core/nbd.go:243 | LOG | `%s: the disk is encrypted, so the host accepts it only over an encrypted NFC stream; NBD was asked for, …` | Open over NBD of an encrypted disk (its backing has a key ID): the stream is encrypted as with NBDSSL and the transport is reported as NBD, as VMware's library does (NBD-0034) |
+| internal/core/nbd.go:271 | LOG | `%s: NFC stream encrypted with %s` | Open over NBDSSL: the data stream's TLS version and cipher suite |
+| internal/core/nbd.go:274 | LOG | `%s: reads ask the host to leave zero data out (skipz)` | Open over NBD or NBDSSL when the application opened with `VIXDISKLIB_FLAG_OPEN_COMPRESSION_SKIPZ` (NET-0004) |
 | internal/core/core.go:293 | LOG | `%v. Trying the next listed transport: %s.` | HotAdd skipped with another transport after it in the list, for one of two reasons: `HotAdd works only from a VMware virtual machine; this machine is not one` (NBD-0021) or `HotAdd is available only through vCenter, not on a direct connection to an ESXi host` (D-0052); a warning with other wording until 0.7.5, which nbdkit printed as an error |
 | internal/core/core.go:295 | WARN | `%v. No other transport is listed.` | HotAdd skipped for one of the same two reasons as the last listed transport; `Open` then fails with 1 outside a VMware virtual machine (NBD-0021) and 13 on a direct ESXi connection (D-0052) |
 | internal/core/core.go:297 | WARN | `transport %s: %v` | a listed transport failed (a HotAdd attach, an NBD or NBDSSL open) |
@@ -135,14 +136,14 @@ file listed here.
 |---|---|---|---|
 | internal/core/core.go:998 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | a Read failed: the device returned an I/O error (7, as the reference), the device went away (1, as the reference), the range is outside the disk (catalogue S1, S2; HOTADD-0023) |
 | internal/core/core.go:995 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | the same over NBD or NBDSSL, as an NFC message (it follows `vixDiskLib.nfc.LogLevel`, D-0049) |
-| internal/core/write.go:225 | WARN | `Write %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
-| internal/core/write.go:264 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
-| internal/core/nbd.go:413 | WARN | `The ESXi host ended the NFC session for this disk: it accepted no more transfers. …` | once per disk, after the first read (or ReadAsync) the host ended with SessionComplete, which returns 1: the host's NFC memory is the likely cause; the line says what to do (NBD-0033). On a disk open for writing also for a read the host ended, and not after a failed write or flush (D-A002) |
-| internal/core/write.go:235 | WARN | `Write %d sectors at %d of %s failed: error %d (%s): %v` | a Write failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session and for every write after the host ended the session |
-| internal/core/write.go:273 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
+| internal/core/write.go:279 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
+| internal/core/write.go:321 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
+| internal/core/nbd.go:427 | WARN | `The ESXi host ended the NFC session for this disk: it accepted no more transfers. …` | once per disk, after the first read (or ReadAsync) the host ended with SessionComplete, which returns 1: the host's NFC memory is the likely cause; the line says what to do (NBD-0033). On a disk open for writing also for a read the host ended, and not after a failed write or flush (D-A002) |
+| internal/core/write.go:292 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002); for a WriteAsync from a library thread, before its callback (D-A008): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session, for a write in flight when the host ended the session and for every write after it |
+| internal/core/write.go:330 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
 | internal/core/async.go:131 | WARN | `ReadAsync %d sectors at %d of %s failed: error %d (%s): %v` | an asynchronous read over NBD or NBDSSL failed (14009 when the NFC connection was lost, as the reference); the callback receives the code |
 | internal/core/nbd.go:94 | LOG | `%s: the NFC session had already ended (%v); nothing to release on the host` | Close over NBD or NBDSSL after a read saw the connection end; Close succeeds |
-| internal/core/nbdwrite.go:167 | WARN | `%s: closing the file after the writes: %v` | Close of a disk open for writing over NBDSSL or NBD, when closing the file or the session fails after the flush (D-A002) |
+| internal/core/nbdwrite.go:279 | WARN | `%s: closing the file after the writes: %v` | Close of a disk open for writing over NBDSSL or NBD, when closing the file or the session fails after the flush (D-A002) |
 | internal/core/core.go:1036 | LOG | `read %d GiB of %s so far: %.0f MiB/s since open; %.0f s of %.0f s spent inside Read` | every 10 GiB read on one handle |
 | internal/core/core.go:1081 | LOG | `%s: %d sectors, adapter %d, %d link(s)` | every GetInfo |
 | internal/core/core.go:1091 | LOG | `%s: %s` (disk, transport) | every GetTransportMode |
@@ -197,7 +198,7 @@ file listed here.
 | cabi/exports.go:331 | WARN | `%v` (PrepareForAccess or EndAccess) | the call failed. On a connection to an ESXi host both calls fail after signing in, with 20 and the reason `the server is an ESXi host, not vCenter: relocation can be disabled and enabled only through vCenter`, as the reference answers them (D-0052, NET-0005) |
 | cabi/exports.go:348 | WARN | `%v` (Cleanup) | Cleanup failed |
 | internal/lifecycle/lifecycle.go:140 | LOG | `exit` (Exit) | Exit after a successful Init |
-| cabi/exports.go:531 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
+| cabi/exports.go:532 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
 | cabi/exports.go:154 | WARN | `this call is not supported by this version` (under the call's own name) | CheckRepair, Rename, GetConnectParams and the connection and disk operations this version does not implement |
 
 ## Error texts

@@ -186,5 +186,8 @@ transport family (D-A001).
   and sends the content ID, the write pieces and the flush. It reads the
   host's error frames for those requests only; reads keep their own
   handling, and gives each request of a write open a deadline of one reply
-  timeout per piece. `internal/core` keeps one request in flight per handle
-  and the first error for `Flush` and `Close`.
+  timeout per piece. `internal/core` keeps up to
+  `OpenVDDK.nbd.write.inFlight` requests in flight per handle, sends
+  asynchronous writes from a goroutine of the handle in call order (D-A008),
+  makes reads, `Flush` and `Close` wait for them, and keeps the first error
+  for `Flush` and `Close`.

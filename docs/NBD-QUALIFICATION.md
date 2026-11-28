@@ -80,14 +80,15 @@ tests (§120).
 | ID | Test | Result | Records |
 |---|---|---|---|
 | NW0 | The NFC messages of a write over NBD: the open flags, the content ID, the write pieces and their reply, the flush, the error at a locked open; the write ticket | the reference's messages recorded from clear-text NBD captures (NBDSSL never decrypted); the write ticket is `NfcRandomAccessOpenDisk`, and the host refuses a write open made with the ticket of a read | NET-A001, NET-A003 |
-| NW1 | Several writes in flight on one session | the host accepts them and completes them out of order; the candidate keeps one in flight per handle | NET-A002 |
+| NW1 | Several writes in flight on one session | the host accepts them and completes them out of order; the candidate kept one in flight per handle up to 26.11.27, and keeps up to `OpenVDDK.nbd.write.inFlight` (16) from 26.11.28 (D-A008): 64 KiB writes 1.5 to 1.7 times as fast as with one, every write read back exactly | NET-A002, NBD-A004 |
 | NW2 | Host errors: a datastore that fills, a write past the end, the connection cut | the reference: 8 for no space, 16007 before anything is sent, 14009; `Flush` and `Close` 0 after a failed write; the host lost part of an acknowledged request; the candidate: the same codes, and `Flush` and `Close` return the first error | NET-A002, NBD-A001 |
-| NW3 | `WriteAsync` | the reference calls back on its own thread after returning 25000; the candidate returns 25000 and calls back on the calling thread first (a deliberate difference) | NET-A002, NBD-A001 |
+| NW3 | `WriteAsync` | the reference calls back on its own thread after returning 25000; the candidate returned 25000 and called back on the calling thread first up to 26.11.27, and calls back on a library thread from 26.11.28 (D-A008), never on the calling thread, though not always the same one | NET-A002, NBD-A001, NBD-A004 |
 | NW4 | NBDSSL writes read back, and a write to the current delta of a VM with a snapshot | read back exactly with both; the delta gets a new content ID, the parent link is kept, the snapshot consolidates normally | NET-A002, NBD-A001 |
 | NW5 | Candidate refusals: writes off, a snapshot named, a file lower in the chain, a running VM | 6 with writes off; 13 for the others, before any NFC session | NBD-A001 |
 | NW6 | A direct connection to an ESXi host: NBDSSL, NBD, `hotadd:nbdssl`, `hotadd` alone | written and read back over NBDSSL and NBD; HotAdd skipped for NBDSSL with a warning; `hotadd` alone 13 | NBD-A002 |
 | NW7 | The same image written by both libraries over NBDSSL | the same bytes, space and descriptor change; change tracking kept | HOTADD-A004 |
 | NW8 | A backup application's restore over NBDSSL and NBD: AltaStor Backup & Replication v26.11, from a machine outside vSphere | the candidate only: a backup taken afterwards gives the image that was restored | NBD-A003 |
+| NW9 | nbdkit's VDDK plugin writing with `nbdcopy` over NBDSSL, through both libraries | the same data and, with 16 requests in flight, the same rate; both libraries' `WriteAsync` return at once (13 to 33 µs) and take every call nbdkit's 16 threads give them | NBD-A005 |
 
 Still to test: the privilege of the write ticket with a minimal role (FS2
 of HOTADD-QUALIFICATION), writes on NFS datastores and on vSphere 6.7, 7.0

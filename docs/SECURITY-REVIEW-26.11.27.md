@@ -108,6 +108,9 @@ This review changed nothing.
   as to its WWID and size, for reads and writes alike (CONTRACT.md §126.5).
 - The sixth note stands: each piece of a read reply still restarts the wait, without a deadline for the whole
   request.
+- The same version makes `WriteAsync` over NBDSSL and NBD asynchronous, with several write requests in flight
+  (D-A008). The library therefore uses a `WriteAsync` buffer until its callback, where this review found it never
+  used after the call returned. It was not part of this review.
 
 ## Not covered
 

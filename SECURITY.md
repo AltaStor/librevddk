@@ -83,7 +83,8 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
   NBDSSL to clear-text NBD. A write over NBD crosses the network
   unencrypted and can be read and changed on the way; each such open logs a
   warning. List `nbdssl` without `nbd` for writes that must stay
-  encrypted.
+  encrypted. `WriteAsync` uses the caller's buffer until its callback, as
+  `ReadAsync` does, and `Close` waits for every callback (D-A008).
 - **Device identity:** see the HotAdd section below.
 - **Journal:** the directory must be owned by the effective user, must not
   be group or other writable, and must not be a symlink. Records are written
@@ -156,13 +157,15 @@ with the findings and what was done about each:
   attachment, its device and its recovery, the free-space check, and what
   the worker may activate in data written to a disk. What a host sends to a
   session open for writing is fuzzed: the ERROR frames, the write and flush
-  replies, and the session that receives them.
+  replies, and the session that receives them, also with several writes in
+  flight (26.11.28).
 
 Not covered by the review of the write path: the minimal vCenter
 privileges for writes, and writes on vSphere other than 8.0.3 or on
 datastores other than VMFS. What ESXi does with a multi-writer disk that a
 running VM also uses was not observed; since 26.11.28 the library refuses
-such a disk itself (finding 1).
+such a disk itself (finding 1). Writes in flight together and the
+asynchronous `WriteAsync` of 26.11.28 (D-A008) came after the review.
 
 ## HotAdd: guest content on the proxy (HOTADD-0001, CONTRACT.md §126.8)
 

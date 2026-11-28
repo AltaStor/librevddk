@@ -142,3 +142,61 @@ func FuzzEngineWrite(f *testing.F) {
 		}
 	})
 }
+
+// FuzzEngineWritesInFlight feeds whatever the host may send to a session with three write requests in flight and
+// a flush after them (D-A008): replies in any order, ERROR frames for any of them, the end of the session at any
+// point. Every request must be completed exactly once, each with the result of its own frames, and the receiver
+// must end.
+func FuzzEngineWritesInFlight(f *testing.F) {
+	const n = 4096
+	nospace := func(op uint32) []byte { return errorFrame(op, 10, 0x00000d0a, "no space on the file system") }
+	w := func(op uint32) []byte { return writeReply(op, ioDirWrite, uint64(op)*n, n) }
+	f.Add(cat(w(0), w(1), w(2), writeReply(3, ioDirFlush, 0, 0)))
+	f.Add(cat(w(2), w(0), w(1), writeReply(3, ioDirFlush, 0, 0))) // out of order (NET-A002, NW1)
+	f.Add(cat(w(0), nospace(1), w(1), classic(msgSessionComplete)))
+	f.Add(cat(nospace(2), w(0), nospace(2), w(2), w(1), classic(msgSessionComplete)))
+	f.Add(cat(w(1), w(1)))                            // a second reply to a completed request
+	f.Add(cat(w(0), writeReply(1, ioDirWrite, 0, n))) // a reply naming another request's offset
+	f.Add([]byte{})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		local, peer := net.Pipe()
+		defer peer.Close()
+		c := &Conn{c: local, timeout: 2 * time.Second}
+		c.writing.Store(true)
+		c.start(4)
+		go func() {
+			// The host answers once the first request's first frame has arrived.
+			if _, err := io.ReadFull(peer, make([]byte, aioHeaderSize)); err != nil {
+				return
+			}
+			go io.Copy(io.Discard, peer)
+			_, _ = peer.Write(data)
+			peer.Close()
+		}()
+		calls := make(chan struct{})
+		go func() {
+			var ops []*Op
+			for i := range 3 {
+				if o, err := c.WriteStart(1, uint64(i)*n, make([]byte, n)); err == nil {
+					ops = append(ops, o)
+				}
+			}
+			for _, o := range ops {
+				_ = o.Wait()
+			}
+			_ = c.Flush(1)
+			close(calls)
+		}()
+		select {
+		case <-calls:
+		case <-time.After(10 * time.Second):
+			t.Fatal("a write or the flush never returned")
+		}
+		local.Close()
+		select {
+		case <-c.recvd:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the receiver did not end")
+		}
+	})
+}

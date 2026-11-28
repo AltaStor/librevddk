@@ -123,6 +123,8 @@ it. Performance figures are not published.
 | [NBD-A001](NBD-A001-candidate-writes.md) | OpenVDDK writing a VM's disk over NBDSSL and NBD (D-A002) |
 | [NBD-A002](NBD-A002-writes-direct-esxi.md) | OpenVDDK writing over a direct connection to an ESXi host (D-A002) |
 | [NBD-A003](NBD-A003-altastor-backup-replication.md) | AltaStor Backup & Replication backing up and restoring over NBDSSL and NBD |
+| [NBD-A004](NBD-A004-writeasync-in-flight.md) | LibreVDDK's asynchronous WriteAsync with sixteen writes in flight over NBDSSL, against one (D-A008) |
+| [NBD-A005](NBD-A005-nbdkit-writes-both-libraries.md) | nbdkit's VDDK plugin writing over NBDSSL through LibreVDDK and through VMware's library (D-A008) |
 | [NET-0001](NET-0001-lab-captures-and-access-calls.md) | Lab network captures, and the basis of the access-control calls |
 | [NET-0002](NET-0002-allocation-query-over-nfc.md) | The reference's allocation query over NFC |
 | [NET-0003](NET-0003-nbd-read-over-nfc.md) | The reference's NBD read: descriptor keys and data over NFC |

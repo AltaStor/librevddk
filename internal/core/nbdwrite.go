@@ -15,17 +15,33 @@ import (
 	"github.com/openvddk/openvddk/internal/vix"
 )
 
-// Writes over NBDSSL and NBD (D-A002): one NFC session, no read-ahead, one request in flight on the handle, reads
-// included. The first write sets a new content ID; the first failed write or flush is what Flush and Close return.
+// Writes over NBDSSL and NBD (D-A002, D-A008): one NFC session and no read-ahead. Write requests of several calls
+// may be in flight together, and an asynchronous write is sent by a goroutine of the handle after its call has
+// returned; a read, a flush and Close wait for every write accepted before them and run alone. The first write sets
+// a new content ID; the first failed write or flush is what Flush and Close return.
 
 // nfcWriter is what a disk open for writing uses of its NFC session.
 type nfcWriter interface {
 	DDBSet(handle uint64, key, value string) error
-	Write(handle, off uint64, data []byte) error
+	WriteStart(handle, off uint64, data []byte) (writeReply, error)
 	Flush(handle uint64) error
 	CloseDisk(handle uint64) error
 	Close() error
 	Err() error
+}
+
+// writeReply is a write request in flight: Wait returns with its reply.
+type writeReply interface{ Wait() error }
+
+// nfcSession is an NFC session as a disk open for writing uses it.
+type nfcSession struct{ *nfc.Conn }
+
+func (s nfcSession) WriteStart(handle, off uint64, data []byte) (writeReply, error) {
+	o, err := s.Conn.WriteStart(handle, off, data)
+	if err != nil {
+		return nil, err
+	}
+	return o, nil
 }
 
 // errSessionEnded answers every call after the host ended the session of a disk open for writing (D-A002).
@@ -33,17 +49,34 @@ var errSessionEnded = errors.New("the NFC session ended after a failed write; th
 
 // nbdWrite is the state of a disk open for writing over NBDSSL or NBD.
 type nbdWrite struct {
-	s        nfcWriter
-	handle   uint64
-	mu       sync.Mutex // one request in flight
+	s      nfcWriter
+	handle uint64
+	// io is held shared by each write from the time it is accepted until its replies have come, so several are in
+	// flight together (D-A008), and alone by a read, a flush and Close: they wait for every write accepted before
+	// them, and no write is accepted meanwhile. It is taken before mu and qmu.
+	io       sync.RWMutex
+	mu       sync.Mutex // the fields below; the requests of one call go out one after the other
 	cidSet   bool       // the new content ID is set (before the first write)
 	ended    bool       // the host ended the session after a failed write, or the session was lost
 	firstErr error      // the first failed write or flush; Flush and Close return it
+
+	qmu     sync.Mutex    // the queue of asynchronous writes
+	queued  []queuedWrite // accepted and not yet sent, in the order they were accepted
+	sending bool          // a goroutine is sending the queue
+}
+
+// queuedWrite is an asynchronous write accepted and not yet sent.
+type queuedWrite struct {
+	p    []byte
+	off  int64
+	done func(error)
 }
 
 // read runs a read of the disk with no write in flight. Once the session has ended a read answers as a read of a
 // read-only open does: 1 when the host ended it (NBD-0033), 14009 when it was lost (NBD-0002).
 func (w *nbdWrite) read(read func() error) error {
+	w.io.Lock()
+	defer w.io.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.ended {
@@ -72,11 +105,82 @@ func (w *nbdWrite) sessionEnded() bool {
 	return w.ended
 }
 
-// write sends len(p) bytes at byte offset off in requests of at most nfc.MaxWriteRequest bytes, one at a time; the
-// first write of the open sets a new content ID first.
-func (w *nbdWrite) write(p []byte, off int64) error {
+// write sends len(p) bytes at byte offset off and waits for the replies.
+func (w *nbdWrite) write(p []byte, off int64) error { return w.start(p, off)() }
+
+// start sends len(p) bytes at byte offset off and returns without waiting for the replies. The returned wait, called
+// once, returns when every reply has come, with the first error; p must stay unchanged until then.
+func (w *nbdWrite) start(p []byte, off int64) (wait func() error) {
+	w.io.RLock()
+	sent, err := w.sendCall(p, off)
+	return func() error { return w.finish(sent, err) }
+}
+
+// queue accepts an asynchronous write of len(p) bytes at byte offset off and returns at once (D-A008). A goroutine
+// of the handle sends the accepted writes in the order they were accepted, and done is called from a goroutine of
+// its own with the write's result once its replies have come; p must stay unchanged until then. While a read, a
+// flush or Close of the handle runs or waits, queue waits for it.
+func (w *nbdWrite) queue(p []byte, off int64, done func(error)) {
+	w.io.RLock()
+	w.qmu.Lock()
+	w.queued = append(w.queued, queuedWrite{p: p, off: off, done: done})
+	run := !w.sending
+	w.sending = true
+	w.qmu.Unlock()
+	if run {
+		go w.sendQueued()
+	}
+}
+
+// sendQueued sends the queued writes one after the other until none is left. The replies of each are waited for on
+// a goroutine of its own, so the next write's requests go out meanwhile, up to the session's limit.
+func (w *nbdWrite) sendQueued() {
+	for {
+		w.qmu.Lock()
+		if len(w.queued) == 0 {
+			w.sending = false
+			w.qmu.Unlock()
+			return
+		}
+		q := w.queued[0]
+		w.queued[0] = queuedWrite{}
+		w.queued = w.queued[1:]
+		w.qmu.Unlock()
+		sent, err := w.sendCall(q.p, q.off)
+		go func() { q.done(w.finish(sent, err)) }()
+	}
+}
+
+// sendCall sends the requests of one write: in requests of at most nfc.MaxWriteRequest bytes, after setting a new
+// content ID before the first write of the open.
+func (w *nbdWrite) sendCall(p []byte, off int64) ([]writeReply, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	var sent []writeReply
+	err := w.send(p, off, &sent)
+	return sent, err
+}
+
+// finish waits for the replies of one write's requests and records a failure; the write then no longer holds back
+// reads, flushes and Close. It returns the write's first error.
+func (w *nbdWrite) finish(sent []writeReply, err error) error {
+	for _, r := range sent {
+		if rerr := r.Wait(); rerr != nil && err == nil {
+			err = rerr
+		}
+	}
+	if err != nil && !errors.Is(err, errSessionEnded) {
+		w.mu.Lock()
+		w.failed(err)
+		w.mu.Unlock()
+	}
+	w.io.RUnlock()
+	return err
+}
+
+// send sends the requests of one write, adding each to sent; w.mu is held. A request that cannot be sent ends the
+// call: the requests sent before it stay in flight.
+func (w *nbdWrite) send(p []byte, off int64, sent *[]writeReply) error {
 	if w.ended {
 		return errSessionEnded
 	}
@@ -86,35 +190,41 @@ func (w *nbdWrite) write(p []byte, off int64) error {
 			err = w.s.DDBSet(w.handle, "longContentID", id)
 		}
 		if err != nil {
-			return w.failed(fmt.Errorf("setting a new content ID before the first write: %w", err))
+			return fmt.Errorf("setting a new content ID before the first write: %w", err)
 		}
 		w.cidSet = true
 	}
 	for done := 0; done < len(p); done += nfc.MaxWriteRequest {
 		end := min(done+nfc.MaxWriteRequest, len(p))
-		if err := w.s.Write(w.handle, uint64(off)+uint64(done), p[done:end]); err != nil {
-			return w.failed(err)
+		r, err := w.s.WriteStart(w.handle, uint64(off)+uint64(done), p[done:end])
+		if err != nil {
+			return err
 		}
+		*sent = append(*sent, r)
 	}
 	return nil
 }
 
-// failed records a failed write: the first error is kept for Flush and Close, and after a refused write the host
-// ends the session (NET-A002).
-func (w *nbdWrite) failed(err error) error {
-	if w.firstErr == nil {
+// failed records a failed write; w.mu is held. The first error is kept for Flush and Close, and after a refused
+// write the host ends the session (NET-A002). With several writes in flight, a write the host refused can be
+// recorded after another that failed only because the host then ended the session; the refusal is kept, as it says
+// why the session ended.
+func (w *nbdWrite) failed(err error) {
+	var he *nfc.HostError
+	refused := errors.As(err, &he)
+	if w.firstErr == nil || refused && !errors.As(w.firstErr, &he) {
 		w.firstErr = err
 	}
-	var he *nfc.HostError
-	if errors.As(err, &he) || w.s.Err() != nil {
+	if refused || w.s.Err() != nil {
 		w.ended = true
 	}
-	return err
 }
 
 // flush sends the flush message and waits for its reply. After a failed write or flush it returns that error: the
 // data written before it may not be stored, whatever later flushes answer.
 func (w *nbdWrite) flush() error {
+	w.io.Lock()
+	defer w.io.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.flushLocked()
@@ -143,6 +253,8 @@ func (w *nbdWrite) flushLocked() error {
 // close flushes, closes the file and ends the session, where VMware's library sends no flush at Close. A failed
 // flush still closes the file; Close then returns the first error of the handle.
 func (w *nbdWrite) close(path string) error {
+	w.io.Lock()
+	defer w.io.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var ferr error

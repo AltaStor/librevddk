@@ -75,6 +75,10 @@ type fakeHost struct {
 	// trickle: in writeMode "trickle", the time between the ERROR frames the host sends for a write without end,
 	// never its reply.
 	trickle time.Duration
+	// "hold" holds the reply to a write until the next write has come, then answers that one first: a writer
+	// that waits for each reply before it sends the next request never gets one.
+	held  []byte
+	maxIn int // write requests received and not answered, at most
 }
 
 // hostError is an ERROR frame's payload and text as the host sends them (NET-A002).
@@ -459,6 +463,19 @@ func (f *fakeHost) session(c net.Conn) error {
 						}
 						time.Sleep(f.trickle)
 					}
+				case "hold":
+					rh := aioHeader(typ, len(rp), op)
+					frame := append(rh, rp...)
+					if f.held == nil {
+						f.held = frame
+						f.maxIn = max(f.maxIn, 1)
+						continue
+					}
+					f.maxIn = max(f.maxIn, 2)
+					c.Write(frame)
+					c.Write(f.held)
+					f.held = nil
+					continue
 				case "badreply":
 					binary.LittleEndian.PutUint64(rp[16:], off+512)
 				}

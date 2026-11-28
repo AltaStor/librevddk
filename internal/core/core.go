@@ -894,7 +894,7 @@ func Close(h uint64) error {
 	d.conn.mu.Unlock()
 	logx.Close.Infof("Close disk '%s'", d.path)
 	t := time.Now()
-	d.async.wait() // asynchronous reads still in flight finish first (NBD, NBDSSL)
+	d.async.wait() // asynchronous reads and writes still in flight finish first (NBD, NBDSSL)
 	if d.att != nil {
 		d.att.SetLogf(logx.Close.Infof) // the detach belongs to Close
 	}

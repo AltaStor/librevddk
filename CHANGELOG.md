@@ -8,9 +8,10 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 
 ## v26.11.28
 
-Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md). The
-configuration file, the exported interface (ABI) and the headers are
-unchanged.
+Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md) and an
+asynchronous `WriteAsync` over NBDSSL and NBD. A configuration file of
+26.11.27 keeps working, and the exported interface (ABI) and the headers
+are unchanged.
 
 ### Writes
 
@@ -18,6 +19,18 @@ unchanged.
   Another VM that is running may have it open; `Open` without the
   read-only flag now fails with 13 for it before any transport is tried,
   as for an independent disk. Reads of such a disk are unchanged.
+- **`WriteAsync` over NBDSSL and NBD is asynchronous** (D-A008). It
+  returns `VIX_ASYNC` after its checks, before anything is sent, and calls
+  back from a library thread when the host has answered, as VMware's
+  library does; the buffer must stay unchanged until then. A library
+  thread sends the accepted writes in the order of the calls. Write
+  requests of several calls, and of `Write` from several threads, are in
+  flight together, up to the new key `OpenVDDK.nbd.write.inFlight`
+  (default 16; `1` sends one at a time). Reads, `Flush` and `Close` wait
+  for every write accepted before them, and `Wait` for every callback. After a refused write, `Flush` and `Close` return the
+  refusal, not the 14009 of the writes that were in flight with it.
+  Over HotAdd `WriteAsync` is unchanged: the write is made before it
+  returns, as with VMware's library.
 
 ### Security
 
@@ -32,13 +45,20 @@ unchanged.
   at, as well as to its disk ID and size. A device that vanished after it
   was verified, and whose name went to another disk with the same ID (as
   duplicated UUIDs allow), is refused. This applies to reads and writes.
+- A new fuzz target, `FuzzEngineWritesInFlight`, feeds a session with three
+  writes in flight whatever a host may send.
 
 ### Documentation
 
 - The contract's LibreVDDK document version 26.11.28 holds the review's
-  fixes (§37, §126.5, §131); D-A001 and D-A002 record them.
+  fixes (§37, §126.5, §131), and 26.11.28.1 the asynchronous `WriteAsync`
+  (§131). D-A008 records it and amends D-A002; D-A001 and D-A002 record
+  the review's fixes. NBD-A004 records the first runs of
+  `WriteAsync` with writes in flight over NBDSSL, and NBD-A005 nbdkit's
+  VDDK plugin writing through LibreVDDK and through VMware's library.
 - SECURITY.md and the review say what was fixed. The kit's README and
-  KNOWN-DIFFERENCES.md describe the multi-writer refusal.
+  KNOWN-DIFFERENCES.md, the developer guide and ARCHITECTURE.md describe
+  `WriteAsync` and the multi-writer refusal.
 
 ## v26.11.27
 

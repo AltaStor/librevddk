@@ -173,11 +173,12 @@ func TestWriteOnReadOnlyHandle(t *testing.T) {
 	}
 	defer disks.Remove(h)
 	buf := make([]byte, 512)
-	if err := Write(h, 0, 1, unsafe.Pointer(&buf[0]), false); vix.ToCode(err) != vix.EFileReadOnly {
+	if err := Write(h, 0, 1, unsafe.Pointer(&buf[0])); vix.ToCode(err) != vix.EFileReadOnly {
 		t.Fatalf("Write: %v", err)
 	}
-	if err := Write(h, 0, 1, unsafe.Pointer(&buf[0]), true); vix.ToCode(err) != vix.EAsyncMixedMode {
-		t.Fatalf("WriteAsync after Write: %v", err)
+	called := false
+	if err := WriteAsync(h, 0, 1, unsafe.Pointer(&buf[0]), func(error) { called = true }); vix.ToCode(err) != vix.EAsyncMixedMode || called {
+		t.Fatalf("WriteAsync after Write: %v, callback called %v", err, called)
 	}
 	if err := Flush(h); err != nil {
 		t.Fatalf("Flush: %v", err)
@@ -185,8 +186,11 @@ func TestWriteOnReadOnlyHandle(t *testing.T) {
 	if IsWritable(h) {
 		t.Fatal("a read-only handle reported writable")
 	}
-	if err := Write(h+1, 0, 1, unsafe.Pointer(&buf[0]), false); vix.ToCode(err) != vix.EInvalidHandle {
+	if err := Write(h+1, 0, 1, unsafe.Pointer(&buf[0])); vix.ToCode(err) != vix.EInvalidHandle {
 		t.Fatalf("Write on an unknown handle: %v", err)
+	}
+	if err := WriteAsync(h+1, 0, 1, unsafe.Pointer(&buf[0]), func(error) { called = true }); vix.ToCode(err) != vix.EInvalidHandle || called {
+		t.Fatalf("WriteAsync on an unknown handle: %v, callback called %v", err, called)
 	}
 	if err := Flush(h + 1); vix.ToCode(err) != vix.EInvalidHandle {
 		t.Fatalf("Flush on an unknown handle: %v", err)

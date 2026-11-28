@@ -356,11 +356,12 @@ same bytes and allocated the same space (HOTADD-A004).
   worker's udev see what was written. When something on the worker then
   claims the disk (LVM, MD, a mount), LibreVDDK leaves it attached, with its
   journal record, for review, instead of pulling it away.
-- **`WriteAsync` over NBDSSL and NBD.** VMware's library returns
-  `VIX_ASYNC` and calls back on a thread of its own. LibreVDDK returns
-  `VIX_ASYNC` too, but writes on the calling thread and calls back before
-  it returns, as both libraries do over HotAdd. A program that waits for
-  the callback sees no difference.
+- **`WriteAsync` over NBDSSL and NBD.** Both libraries return
+  `VIX_ASYNC` at once, keep several write requests in flight and call back
+  on a thread of their own. VMware's library ran every callback of an open on
+  one thread; LibreVDDK runs them on its library threads, not always the
+  same one. Before 26.11.28 LibreVDDK wrote on the calling thread and
+  called back before it returned.
 - **Change tracking.** A write over HotAdd ends the disk's changed block
   tracking with both libraries; over NBDSSL and NBD it is kept
   (HOTADD-A004).

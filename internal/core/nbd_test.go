@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -37,6 +38,28 @@ func TestNBDConfigSessions(t *testing.T) {
 	st := nbdConfig(config.Parse([]byte("OpenVix.nbd.inFlight = 32\nOpenVix.nbd.readAheadKB = 0\nOpenVix.nbd.sessions = 2\n")))
 	if st.inFlight != 32 || st.raOn || st.sessions != 2 || st.ra != nbdDefaults.ra {
 		t.Errorf("settings %+v", st)
+	}
+}
+
+// OpenVDDK.nbd.write.inFlight is 16 unless the file sets 1 to 64 (D-A008); other values keep 16, with a warning,
+// and the reads' OpenVDDK.nbd.inFlight is left alone.
+func TestNBDConfigWriteInFlight(t *testing.T) {
+	for _, c := range []struct {
+		file     string
+		inFlight int
+	}{
+		{"", 16},
+		{"OpenVDDK.nbd.write.inFlight = 1\n", 1},
+		{"OpenVDDK.nbd.write.inFlight = \"64\"\n", 64},
+		{"OpenVDDK.nbd.write.inFlight = 0\n", 16},
+		{"OpenVDDK.nbd.write.inFlight = 65\n", 16},
+		{"OpenVDDK.nbd.write.inFlight = many\n", 16},
+	} {
+		cfg := config.Parse([]byte(c.file))
+		st := nbdConfig(cfg)
+		if st.wInFlight != c.inFlight || st.inFlight != nbdDefaults.inFlight || len(cfg.Warnings) != 0 {
+			t.Errorf("%q: %d writes in flight, %d reads, warnings %q; want %d", c.file, st.wInFlight, st.inFlight, cfg.Warnings, c.inFlight)
+		}
 	}
 }
 

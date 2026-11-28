@@ -7,9 +7,11 @@
   only). Writes over NBDSSL and NBD under the scope and the
   switch of D-A001. The reference observations NW1 to NW4 below were
   recorded on 2026-11-06 (NET-A002), and points 6 to 8 match them. Point 4
-  holds the ticket a write open needs (NET-A003). Point 8's error frames
-  gained a deadline for the whole request in contract 26.11.28
-  (SECURITY-REVIEW-26.11.27, finding 2).
+  holds the ticket a write open needs (NET-A003). Point 6's one request at
+  a time and its `WriteAsync` are amended by D-A008 (contract 26.11.28.1):
+  several requests in flight, and `WriteAsync` calls back from a library
+  thread. Point 8's error frames gained a deadline for the whole request
+  in contract 26.11.28 (SECURITY-REVIEW-26.11.27, finding 2).
 - Reference for writes: VMware VDDK 9.1, as for D-A001.
 
 ## Context
@@ -118,6 +120,8 @@ NET-A002 then recorded how the host fails writes:
      write waits for the read in flight. The host accepts several and
      completes them out of order (NET-A002, NW1). Several in flight would
      need replies matched by operation number and is left to a later change.
+     *Amended by D-A008:* up to `OpenVDDK.nbd.write.inFlight` requests
+     (default 16) are in flight; reads still wait for them.
    - **Reply checks.** The reply must name the request's offset and length.
      The u32 at offset 28, the low bits of the offset in the reference's
      replies, is not relied on.
@@ -129,6 +133,9 @@ NET-A002 then recorded how the host fails writes:
      over HotAdd does (HOTADD-0004). VMware's library returns 25000 and
      calls back on a thread of its own (NET-A002, NW3); the difference is
      deliberate, and harmless for a program that waits for the callback.
+     *Amended by D-A008:* `WriteAsync` returns after its checks, before
+     anything is sent, and calls back from a library thread, as VMware's
+     library does.
 
 7. **Durability** (§38).
    - **Flush.** `Flush` sends the flush message (type 7, direction 2) and

@@ -296,3 +296,43 @@ func TestWriteErrorTrickle(t *testing.T) {
 		})
 	}
 }
+
+// Requests of several writes are in flight together, and the host may answer them in any order (NET-A002, NW1).
+func TestWritesInFlight(t *testing.T) {
+	f := newFakeHost(t)
+	f.writeMode = "hold"
+	c, h, done := openWrite(t, f)
+	a, b := pattern(64<<10, 8), pattern(128<<10, 9)
+	oa, err := c.WriteStart(h, 0, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ob, err := c.WriteStart(h, 1<<20, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ob.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if err := oa.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	c.CloseDisk(h)
+	c.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if f.maxIn != 2 {
+		t.Errorf("%d write requests in flight at most, want 2", f.maxIn)
+	}
+	for i := range a {
+		if f.written[uint64(i)] != a[i] {
+			t.Fatalf("byte %d of the first write differs on the host", i)
+		}
+	}
+	for i := range b {
+		if f.written[1<<20+uint64(i)] != b[i] {
+			t.Fatalf("byte %d of the second write differs on the host", i)
+		}
+	}
+}

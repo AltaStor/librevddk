@@ -216,14 +216,25 @@ func (c *Conn) DDBSet(handle uint64, key, value string) error {
 	return c.roundTrip(&o, aioDDBSet, p, []byte(key+value))
 }
 
-// Write sends one write request of len(data) bytes at byte offset off (both whole sectors, at most MaxWriteRequest
-// bytes) in pieces of at most WritePiece bytes, each with its own header and the request's operation number, and
-// waits for the request's one reply (NET-A001). The request has failed when the host sent an ERROR frame for it,
-// whatever the reply says (NET-A002).
+// Write sends one write request with WriteStart and waits for its reply.
 func (c *Conn) Write(handle, off uint64, data []byte) error {
+	o, err := c.WriteStart(handle, off, data)
+	if err != nil {
+		return err
+	}
+	return o.Wait()
+}
+
+// WriteStart sends one write request of len(data) bytes at byte offset off (both whole sectors, at most
+// MaxWriteRequest bytes) in pieces of at most WritePiece bytes, each with its own header and the request's operation
+// number, and returns once they are sent; the Op's Wait returns with the request's one reply (NET-A001). Requests of
+// several calls may be in flight together, and the host may answer them in any order (NET-A002, NW1); data must
+// stay unchanged until then. The request has failed when the host sent an ERROR frame for it, whatever the reply
+// says (NET-A002).
+func (c *Conn) WriteStart(handle, off uint64, data []byte) (*Op, error) {
 	n := len(data)
 	if n == 0 || n > MaxWriteRequest || n%sectorSize != 0 || off%sectorSize != 0 {
-		return fmt.Errorf("nfc: bad write of %d bytes at %d", n, off)
+		return nil, fmt.Errorf("nfc: bad write of %d bytes at %d", n, off)
 	}
 	o := &Op{w: &writeOp{ctl: true, dir: ioDirWrite, off: off, n: uint32(n), pieces: (n + WritePiece - 1) / WritePiece}}
 	err := c.submitWith(o, aioIO, func(op uint32) error {
@@ -249,9 +260,9 @@ func (c *Conn) Write(handle, off uint64, data []byte) error {
 		return nil
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return o.Wait()
+	return o, nil
 }
 
 // Flush asks the host to make the writes to the file durable (type 7, direction 2, NET-A001) and waits for its

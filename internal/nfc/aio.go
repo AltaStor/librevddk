@@ -106,7 +106,9 @@ func aioHeader(typ uint32, size int, op uint32) []byte {
 }
 
 // submitWith registers o under the next operation number and lets send put
-// the request's frames on the wire, alone on the connection.
+// the request's frames on the wire, alone on the connection. The wire is
+// taken before the request table: a request waiting for another one's
+// frames to go out must not keep the receiver from reading replies.
 func (c *Conn) submitWith(o *Op, typ uint32, send func(op uint32) error) error {
 	o.typ = typ
 	o.done = make(chan struct{})
@@ -115,6 +117,7 @@ func (c *Conn) submitWith(o *Op, typ uint32, send func(op uint32) error) error {
 	case <-c.stop:
 		return c.failure()
 	}
+	c.wmu.Lock()
 	c.mu.Lock()
 	if c.failed != nil || c.closing && typ != aioCloseSession {
 		err := c.failed
@@ -122,10 +125,10 @@ func (c *Conn) submitWith(o *Op, typ uint32, send func(op uint32) error) error {
 			err = ErrClosed
 		}
 		c.mu.Unlock()
+		c.wmu.Unlock()
 		<-c.slots
 		return err
 	}
-	c.wmu.Lock()
 	op := c.op
 	c.op++
 	c.pending[op] = o
