@@ -1339,6 +1339,7 @@ func TestWritableRefusals(t *testing.T) {
 		{"snapshot named", func(_ *fakePlatform, _ *fakeHost, _ *Options, s *SourceDisk) { s.Snapshot = "snapshot-1" }, ErrUnsupported},
 		{"running VM", func(_ *fakePlatform, _ *fakeHost, _ *Options, s *SourceDisk) { s.PoweredOff = false }, ErrUnsupported},
 		{"raw device mapping", func(_ *fakePlatform, _ *fakeHost, _ *Options, s *SourceDisk) { s.RDM, s.BackingKind = true, "rdm" }, ErrUnsupported},
+		{"multi-writer", func(_ *fakePlatform, _ *fakeHost, _ *Options, s *SourceDisk) { s.MultiWriter = true }, ErrUnsupported},
 		{"unsafe host with the check relaxed", func(_ *fakePlatform, h *fakeHost, o *Options, _ *SourceDisk) {
 			h.safe, o.EnforceHostSafety = false, false
 		}, ErrUnsafe},

@@ -6,6 +6,40 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## v26.11.28
+
+Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md). The
+configuration file, the exported interface (ABI) and the headers are
+unchanged.
+
+### Writes
+
+- **A disk shared for multi-writer access is not written** (finding 1).
+  Another VM that is running may have it open; `Open` without the
+  read-only flag now fails with 13 for it before any transport is tried,
+  as for an independent disk. Reads of such a disk are unchanged.
+
+### Security
+
+- **A write's reply has a deadline** (finding 2). An error frame from the
+  host restarts the wait for the reply of a write, but never past one reply
+  timeout (`vixDiskLib.nfc.ReadTimeoutMs`) for each 64 KiB piece of the
+  request. A host that sent a frame just inside every timeout could hold
+  one write for up to 1024 timeouts; a 4 MiB write is now held for at most
+  64.
+- **HotAdd checks the SCSI address on the open device.** The open file's
+  device numbers must still lead to the SCSI address the disk was verified
+  at, as well as to its disk ID and size. A device that vanished after it
+  was verified, and whose name went to another disk with the same ID (as
+  duplicated UUIDs allow), is refused. This applies to reads and writes.
+
+### Documentation
+
+- The contract's LibreVDDK document version 26.11.28 holds the review's
+  fixes (§37, §126.5, §131); D-A001 and D-A002 record them.
+- SECURITY.md and the review say what was fixed. The kit's README and
+  KNOWN-DIFFERENCES.md describe the multi-writer refusal.
+
 ## v26.11.27
 
 The first LibreVDDK version, based on OpenVDDK 0.7.5 (the tag `v0.7.5` and

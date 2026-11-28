@@ -89,9 +89,9 @@ writes with VMware's VDDK 9.1 (see "Writing").
   also writes a snapshot point and a file lower in a snapshot chain, which
   changes the snapshot's content and breaks the chain: the VM's current
   state then fails to open with 16008 (HOTADD-A001). LibreVDDK refuses those
-  opens, and running VMs, independent disks, raw device mappings and
-  encrypted disks, with `VIX_E_FILE_ACCESS_ERROR` (13) before any transport
-  is tried.
+  opens, and running VMs, independent disks, raw device mappings, encrypted
+  disks and disks shared for multi-writer access, with
+  `VIX_E_FILE_ACCESS_ERROR` (13) before any transport is tried.
 - **A read-only handle.** On a disk opened read-only, `Write`,
   `WriteMetadata`, `Shrink` and `Defragment` return `VIX_E_FILE_READ_ONLY`
   (11); `WriteAsync` returns `VIX_ASYNC` and reports 11 through its

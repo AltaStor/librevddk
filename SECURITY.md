@@ -2,14 +2,15 @@
 
 CONTRACT.md §21, §54–§58.
 
-## Current posture (LibreVDDK 26.11.27)
+## Current posture (LibreVDDK 26.11.28)
 
 The library connects to vCenter, or directly to an ESXi host; for HotAdd,
 through vCenter only, it attaches disks to the proxy and reads block
 devices; for NBDSSL and NBD it reads from the ESXi host's NFC service. When
 writes are switched on (CONTRACT.md §37), it also writes the current disk
 of a powered-off VM over those transports. The last review is
-docs/SECURITY-REVIEW-26.11.27.md, of the write path (D-A001 to D-A004);
+docs/SECURITY-REVIEW-26.11.27.md, of the write path (D-A001 to D-A004),
+whose two findings and its note on the SCSI address are fixed in 26.11.28;
 before it, docs/SECURITY-REVIEW-0.7.4.md reviewed the changes since
 docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
 
@@ -64,12 +65,11 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
 - **What may be written.** Only the current top file of a powered-off VM's
   dependent disk, with no snapshot named; never a snapshot point, a file
   lower in the chain, a running VM, an independent disk, a raw device
-  mapping or an encrypted disk. Open checks this before any transport is
-  tried. VMware's library writes into a parent of a snapshot chain when
-  asked and breaks the chain (HOTADD-A001); LibreVDDK refuses. The disk's
-  sharing mode is not checked: a dependent multi-writer disk that another,
-  running VM also uses is left to ESXi's file locks to refuse
-  (SECURITY-REVIEW-26.11.27, finding 1).
+  mapping, an encrypted disk or a disk shared for multi-writer access,
+  which another VM that is running may have open (SECURITY-REVIEW-26.11.27,
+  finding 1). Open checks this before any transport is tried. VMware's
+  library writes into a parent of a snapshot chain when asked and breaks
+  the chain (HOTADD-A001); LibreVDDK refuses.
 - **Writes over HotAdd** (D-A003): the disk is attached
   `independent_persistent`, so no snapshot of the worker captures the
   writes; the attachment is known by its journal record. It is accepted only
@@ -101,9 +101,11 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
   caller's buffer. The host's error frames for a write are bounded in
   number per request and in text length, and the reply to a write must
   name the request's offset and length. Each error frame restarts the wait
-  for the reply, so a host that sends one just inside every timeout can
-  hold one write for up to 1024 reply timeouts (SECURITY-REVIEW-26.11.27,
-  finding 2).
+  for the reply, but never past the request's deadline of one reply
+  timeout for each of its 64 KiB pieces, so a host that sends one just
+  inside every timeout holds a 4 MiB write for at most 64 reply timeouts
+  (SECURITY-REVIEW-26.11.27, finding 2). Each piece of a read reply still
+  restarts the wait, without a deadline for the whole request.
 - **Several NFC sessions per disk:** with `OpenVDDK.nbd.sessions` above 1,
   each session has its own ticket and pin. Close ends the sessions one
   after the other, so with a host that stopped answering it can take one
@@ -156,10 +158,11 @@ with the findings and what was done about each:
   session open for writing is fuzzed: the ERROR frames, the write and flush
   replies, and the session that receives them.
 
-Not covered by the review of the write path: what ESXi does with a
-multi-writer disk that a running VM also uses (finding 1), the minimal
-vCenter privileges for writes, and writes on vSphere other than 8.0.3 or
-on datastores other than VMFS.
+Not covered by the review of the write path: the minimal vCenter
+privileges for writes, and writes on vSphere other than 8.0.3 or on
+datastores other than VMFS. What ESXi does with a multi-writer disk that a
+running VM also uses was not observed; since 26.11.28 the library refuses
+such a disk itself (finding 1).
 
 ## HotAdd: guest content on the proxy (HOTADD-0001, CONTRACT.md §126.8)
 
@@ -223,9 +226,13 @@ opened:
 - the expected SCSI target and LUN 0;
 - the source capacity.
 
-These are checked again on the open descriptor. A disk opened for writing
-must carry the WWID: identification by position is never enough to write
-(§57, D-A003).
+These are checked again on the open descriptor: its device numbers must be
+the ones listed, and must still lead to the same WWID, the same SCSI
+address and the same capacity, so a device that vanished after it was
+verified and whose name went to another disk with the same ID is refused
+(SECURITY-REVIEW-26.11.27; since 26.11.28 the address too). A disk opened
+for writing must carry the WWID: identification by position is never
+enough to write (§57, D-A003).
 
 ## Reporting
 

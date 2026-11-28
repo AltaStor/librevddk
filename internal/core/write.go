@@ -69,9 +69,10 @@ func writeModes(ms []transport.Mode) ([]transport.Mode, error) {
 }
 
 // writeScope applies the rules of D-A001 to an open for writing, before any transport is tried: no snapshot named,
-// the VM powered off, the disk's current top file, a dependent flat, sparse or SE sparse disk that is not encrypted.
-// Writing a snapshot point, a running VM's disk or a file below the top of the chain corrupts the chain or the VM
-// (HOTADD-A001).
+// the VM powered off, the disk's current top file, a dependent flat, sparse or SE sparse disk that is not encrypted
+// and not shared for multi-writer access. Writing a snapshot point, a running VM's disk or a file below the top of
+// the chain corrupts the chain or the VM (HOTADD-A001). A multi-writer disk of a powered-off VM may be in use by
+// another VM that is running (SECURITY-REVIEW-26.11.27, finding 1).
 func writeScope(det vsphere.DiskDetails, path string) error {
 	switch {
 	case det.Snapshot != "":
@@ -84,6 +85,8 @@ func writeScope(det vsphere.DiskDetails, path string) error {
 		return fmt.Errorf("an encrypted disk is never written")
 	case det.Independent:
 		return fmt.Errorf("an independent disk is never written")
+	case det.MultiWriter:
+		return fmt.Errorf("a disk shared for multi-writer access is never written: another virtual machine may be using it")
 	case det.BackingKind != "flat" && det.BackingKind != "sparse" && det.BackingKind != "sesparse":
 		return fmt.Errorf("a disk with %q backing is never written", det.BackingKind)
 	case !det.Top:

@@ -185,5 +185,6 @@ transport family (D-A001).
   (`NfcRandomAccessOpenDisk`). `internal/nfc` opens the file for writing
   and sends the content ID, the write pieces and the flush. It reads the
   host's error frames for those requests only; reads keep their own
-  handling. `internal/core` keeps one request in flight per handle and the
-  first error for `Flush` and `Close`.
+  handling, and gives each request of a write open a deadline of one reply
+  timeout per piece. `internal/core` keeps one request in flight per handle
+  and the first error for `Flush` and `Close`.

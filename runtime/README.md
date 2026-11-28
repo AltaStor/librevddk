@@ -122,7 +122,8 @@ upgrade of the library.
   VM has snapshots, its base disk otherwise. Flat, sparse and SEsparse
   disks only. Anything else fails `Open` with 13 before any transport is
   tried: a snapshot named, a file lower in the chain, a running VM, an
-  independent disk, a raw device mapping, an encrypted disk.
+  independent disk, a raw device mapping, an encrypted disk, a disk shared
+  for multi-writer access (another VM that is running may have it open).
 - **Transports.** A write open tries the listed transports whose switch is
   on, in the list's order. It moves on from HotAdd only when HotAdd cannot
   run on this machine, or when the datastore may not hold the write (below),
@@ -173,7 +174,8 @@ lists every difference for writes.
   supported.
 - **Writes outside the limits above:** running VMs, snapshots, files lower
   in a snapshot chain, independent disks, raw device mappings, encrypted
-  disks, and the calls that change a disk's metadata or layout. See
+  disks, multi-writer disks, and the calls that change a disk's metadata
+  or layout. See
   `KNOWN-DIFFERENCES.md` for the exact codes.
 
 ## Installing

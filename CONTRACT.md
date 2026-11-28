@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.11.27  
+**LibreVDDK Document version:** 26.11.28  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -216,6 +216,13 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   carries `read-disk.c` and the runtime kit's `lib64` link; the runtime
   kit's sources are in `runtime/` and `tools/runtime.sh` (§127.1, §127.2,
   §127.4, §129, D-A006).
+- LibreVDDK 26.11.28 — The fixes of the write path's review
+  (SECURITY-REVIEW-26.11.27):
+  - a disk shared for multi-writer access is never written (§37, D-A001);
+  - an `ERROR` frame restarts the wait for a write's reply, but never past
+    one reply timeout for each piece of the request (§131, D-A002);
+  - a HotAdd device is re-verified on the open descriptor by its SCSI
+    address as well (§126.5).
 
 ---
 
@@ -1453,8 +1460,9 @@ For the exception, the definitions this section requires are:
   `VIX_E_FILE_ACCESS_ERROR` (13) over every transport;
 - **transport restrictions:** HotAdd through vCenter (§126.13, D-A003),
   NBDSSL and NBD (§131, D-A002); dependent flat, sparse and SE sparse disks
-  only, never an independent disk, a raw device mapping or an encrypted
-  disk; never a move from NBDSSL to NBD;
+  only, never an independent disk, a raw device mapping, an encrypted disk
+  or a disk shared for multi-writer access (its backing's sharing mode
+  `sharingMultiWriter`); never a move from NBDSSL to NBD;
 - **alignment, ordering, durability and flush, error handling, partial
   failure handling:** as §126.13 and §131 state them for each transport.
 
@@ -3714,7 +3722,8 @@ this library can add a second new disk meanwhile. A guest device without
 an ID is known by its name and size; it is released in the guest only by
 the process that verified it, and recovery of another process's record
 leaves it to the detach. The device is
-opened read-only, re-verified on the open descriptor and set read-only
+opened read-only, re-verified on the open descriptor (its device numbers,
+and through them its WWID, its SCSI address and its size) and set read-only
 (`BLKROSET`). It is opened with `O_DIRECT` when the consumer opens with
 `VIXDISKLIB_FLAG_OPEN_UNBUFFERED`; unaligned requests then go through a
 bounce buffer.
@@ -4169,7 +4178,10 @@ NBD-A001 and NBD-A002.
   returns the error.
 - **Errors:** a request has failed when any `ERROR` frame came for it,
   whatever its reply says. Error frames are bounded in number per request
-  and in text length.
+  (1024) and in text length. Each restarts the wait for the reply, but
+  never past the request's deadline: one reply timeout for each of its
+  pieces, at least one, from when it was sent (SECURITY-REVIEW-26.11.27,
+  finding 2).
   - A refused open answers 13, as reads do (D-0032).
   - A write or flush that runs out of space answers `VIX_E_DISK_FULL` (8),
     as the reference does; another refusal `VIX_E_FILE_ERROR` (7).

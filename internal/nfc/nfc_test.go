@@ -72,6 +72,9 @@ type fakeHost struct {
 	flushes    int               // flush requests received
 	writeMode  string            // "", "nospace" (ERROR frames, the reply, then the end of the session), "badreply"
 	flushMode  string            // "", "nospace" (one ERROR frame of kind 14, then the reply)
+	// trickle: in writeMode "trickle", the time between the ERROR frames the host sends for a write without end,
+	// never its reply.
+	trickle time.Duration
 }
 
 // hostError is an ERROR frame's payload and text as the host sends them (NET-A002).
@@ -447,6 +450,15 @@ func (f *fakeHost) session(c net.Conn) error {
 						reply(aioError, ep, et)
 					}
 					return nil
+				case "trickle": // an error frame at once, then one just inside every reply timeout, without end
+					for {
+						ep, et := hostError(10, 0x00000400, "failed")
+						rh := aioHeader(aioError, len(ep), op)
+						if _, err := c.Write(append(append(rh, ep...), et...)); err != nil {
+							return nil
+						}
+						time.Sleep(f.trickle)
+					}
 				case "badreply":
 					binary.LittleEndian.PutUint64(rp[16:], off+512)
 				}

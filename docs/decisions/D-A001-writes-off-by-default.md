@@ -7,7 +7,8 @@
   program turns writes on. The transports are D-A002 (NBDSSL and NBD) and
   D-A003 (HotAdd). Also amends D-0007 for the switches' environment
   variables, read in production (point 2), and D-0046 for the reference of
-  writes.
+  writes. Point 1 refuses a disk shared for multi-writer access since
+  contract 26.11.28 (SECURITY-REVIEW-26.11.27, finding 1).
 - Reference for writes: VMware VDDK 9.1. Every write observation is made
   with it; VDDK 8.0.3 stays the reference for reads (D-0046). The package
   and library hashes are in CONTRACT.md §49. VDDK 9.1 was the only VDDK in
@@ -52,7 +53,12 @@ VMware's library also writes where this decision refuses (HOTADD-A001):
      base disk otherwise;
    - the disk is a dependent flat, sparse or SE sparse disk. Independent
      disks, raw device mappings of both modes and encrypted disks stay
-     refused.
+     refused;
+   - the disk is not shared for multi-writer access (contract 26.11.28):
+     its backing's sharing mode is not `sharingMultiWriter`. Another VM
+     that is running may have such a disk open, and a write would change a
+     disk in use; ESXi's file locks were not seen to refuse it
+     (SECURITY-REVIEW-26.11.27, finding 1).
 
    The checks run in Open, after the disk is resolved and before any
    transport is tried, so a refusal is the same over every transport:

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -128,13 +129,45 @@ func (c *Conn) submitWith(o *Op, typ uint32, send func(op uint32) error) error {
 	op := c.op
 	c.op++
 	c.pending[op] = o
-	_ = c.c.SetReadDeadline(time.Now().Add(c.replyTimeout))
+	now := time.Now()
+	if o.w != nil {
+		o.w.deadline = now.Add(time.Duration(max(1, o.w.pieces)) * c.replyTimeout)
+	}
+	c.armLocked(now)
 	c.mu.Unlock()
 
 	err := send(op)
 	c.wmu.Unlock()
 	if err != nil {
 		c.fail(fmt.Errorf("nfc: send: %w", err))
+	}
+	return nil
+}
+
+// armLocked sets the wait for the next frame: one reply timeout from now, but
+// never past the deadline of a request of a write open still pending, so a
+// host that keeps sending ERROR frames cannot hold a request for longer
+// (write.go). c.mu is held.
+func (c *Conn) armLocked(now time.Time) {
+	d := now.Add(c.replyTimeout)
+	if c.writing.Load() {
+		for _, o := range c.pending {
+			if o.w != nil && !o.w.deadline.IsZero() && o.w.deadline.Before(d) {
+				d = o.w.deadline
+			}
+		}
+	}
+	_ = c.c.SetReadDeadline(d)
+}
+
+// overdue returns a pending request of a write open whose deadline has passed at now, or nil.
+func (c *Conn) overdue(now time.Time) *Op {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, o := range c.pending {
+		if o.w != nil && !o.w.deadline.IsZero() && !now.Before(o.w.deadline) {
+			return o
+		}
 	}
 	return nil
 }
@@ -174,8 +207,11 @@ func (c *Conn) complete(op uint32, o *Op, err error) {
 	mine := c.pending[op] == o
 	if mine {
 		delete(c.pending, op)
-		if len(c.pending) == 0 {
+		switch {
+		case len(c.pending) == 0:
 			_ = c.c.SetReadDeadline(time.Time{})
+		case o.w != nil:
+			c.armLocked(time.Now()) // the wait may have been held to o's deadline
 		}
 	}
 	c.mu.Unlock()
@@ -224,6 +260,10 @@ func (c *Conn) receive() {
 			if quiet {
 				err = ErrClosed
 			}
+			if o := c.overdue(time.Now()); o != nil && errors.Is(err, os.ErrDeadlineExceeded) {
+				err = fmt.Errorf("the host did not complete a request of type %d within %v (one reply timeout of %v per piece): %w",
+					o.typ, time.Duration(max(1, o.w.pieces))*c.replyTimeout, c.replyTimeout, err)
+			}
 			c.fail(fmt.Errorf("nfc: reply header: %w", err))
 			return
 		}
@@ -247,7 +287,7 @@ func (c *Conn) receive() {
 		c.mu.Lock()
 		o := c.pending[op]
 		if o != nil {
-			_ = c.c.SetReadDeadline(time.Now().Add(c.replyTimeout))
+			c.armLocked(time.Now())
 			if typ == o.typ {
 				c.delivering = o
 			}

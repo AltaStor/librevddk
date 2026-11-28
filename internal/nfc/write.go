@@ -24,8 +24,8 @@ const (
 	ioDirFlush = 2
 
 	maxErrorText = 64 * 1024
-	// maxErrorFrames bounds the ERROR frames one request may get: the host sends one per failed piece, 60 for a
-	// 4 MiB write in NET-A002.
+	// maxErrorFrames bounds the ERROR frames one request may get, however fast they come: the host sends one per
+	// failed piece, 60 for a 4 MiB write in NET-A002.
 	maxErrorFrames = 1024
 
 	// MaxWriteRequest is the largest write request sent, the largest the reference was seen to send; WritePiece is
@@ -51,6 +51,12 @@ type writeOp struct {
 	// is the first of those frames, and the request's result whatever the reply says.
 	hostErr *HostError
 	frames  int // ERROR frames received for the request
+
+	// Each ERROR frame restarts the wait for the reply, but the whole request has one reply timeout for each of
+	// its pieces (at least one) from when it was sent: a host that sends a frame just inside every timeout holds
+	// it no longer (SECURITY-REVIEW-26.11.27, finding 2).
+	pieces   int
+	deadline time.Time
 }
 
 // HostError is an ERROR frame from the host (NET-A001, NET-A002).
@@ -168,8 +174,6 @@ func (c *Conn) writeRefused(op uint32, o *Op, p []byte) bool {
 	flood := o.w.frames > maxErrorFrames
 	c.mu.Unlock()
 	if flood {
-		// Each frame restarts the wait for the reply: a host that never stops sending them would hold the call
-		// for ever.
 		c.fail(fmt.Errorf("%w: more than %d error frames for one request (op %d)", ErrProtocol, maxErrorFrames, op))
 		return false
 	}
@@ -221,7 +225,7 @@ func (c *Conn) Write(handle, off uint64, data []byte) error {
 	if n == 0 || n > MaxWriteRequest || n%sectorSize != 0 || off%sectorSize != 0 {
 		return fmt.Errorf("nfc: bad write of %d bytes at %d", n, off)
 	}
-	o := &Op{w: &writeOp{ctl: true, dir: ioDirWrite, off: off, n: uint32(n)}}
+	o := &Op{w: &writeOp{ctl: true, dir: ioDirWrite, off: off, n: uint32(n), pieces: (n + WritePiece - 1) / WritePiece}}
 	err := c.submitWith(o, aioIO, func(op uint32) error {
 		for po := 0; po < n; po += WritePiece {
 			pl := min(WritePiece, n-po)

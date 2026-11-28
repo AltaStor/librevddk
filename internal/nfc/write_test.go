@@ -5,7 +5,10 @@ package nfc
 
 import (
 	"errors"
+	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
 // openWrite opens a session to f and the fake disk for writing.
@@ -99,6 +102,7 @@ func TestWriteNoSpace(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+	<-c.recvd // the receiver has read the end of the session, so no send can fail the session first
 	if err := c.Write(h, 0, pattern(512, 3)); err == nil {
 		t.Fatal("a write after the host ended the session succeeded")
 	}
@@ -248,4 +252,47 @@ func TestReadSessionIgnoresWriteHandling(t *testing.T) {
 		t.Fatalf("read: %v, want the plain refusal", err)
 	}
 	c.Close()
+}
+
+// A host that sends an ERROR frame just inside every reply timeout holds a write for one reply timeout per piece of
+// the request, no longer: each frame restarts the wait, but never past the request's deadline
+// (SECURITY-REVIEW-26.11.27, finding 2).
+func TestWriteErrorTrickle(t *testing.T) {
+	const timeout = 100 * time.Millisecond
+	for _, c := range []struct {
+		name string
+		n    int // bytes written
+	}{{"one piece", 512}, {"three pieces", 3 * WritePiece}} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFakeHost(t)
+			f.writeMode, f.trickle = "trickle", 70*time.Millisecond
+			tk, addr, _ := startFake(t, f)
+			conn, err := Dial(t.Context(), addr, tk, Options{Operation: "nbdmode", ReadTimeout: timeout})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			h, err := conn.OpenDiskWritable("[ds] vm/vm.vmdk")
+			if err != nil {
+				t.Fatal(err)
+			}
+			pieces := (c.n + WritePiece - 1) / WritePiece
+			start := time.Now()
+			err = conn.Write(h, 0, pattern(c.n, 7))
+			took := time.Since(start)
+			var he *HostError
+			if !errors.As(err, &he) {
+				t.Fatalf("write: %v, want the host's first refusal", err)
+			}
+			if !errors.Is(conn.Err(), os.ErrDeadlineExceeded) || !strings.Contains(conn.Err().Error(), "per piece") {
+				t.Errorf("session error %v, want the request's deadline", conn.Err())
+			}
+			if limit := time.Duration(pieces)*timeout + 3*timeout; took > limit {
+				t.Errorf("the write was held %v, past its deadline of %v", took, time.Duration(pieces)*timeout)
+			}
+			if took < time.Duration(pieces)*timeout-timeout/2 {
+				t.Errorf("the write failed after %v, before its %d reply timeouts", took, pieces)
+			}
+		})
+	}
 }

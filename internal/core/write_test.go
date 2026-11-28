@@ -131,6 +131,7 @@ func TestWriteScope(t *testing.T) {
 		{"raw device mapping", func(d *vsphere.DiskDetails) { d.RDM, d.BackingKind = true, "rdm" }, "raw device mapping"},
 		{"encrypted", func(d *vsphere.DiskDetails) { d.Encrypted = true }, "encrypted"},
 		{"independent", func(d *vsphere.DiskDetails) { d.Independent = true }, "independent"},
+		{"multi-writer", func(d *vsphere.DiskDetails) { d.MultiWriter = true }, "multi-writer"},
 		{"other backing", func(d *vsphere.DiskDetails) { d.BackingKind = "vvol" }, "backing"},
 		{"below the top", func(d *vsphere.DiskDetails) { d.Top = false }, "not the current top file"},
 	} {

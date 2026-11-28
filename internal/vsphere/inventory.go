@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package vsphere
@@ -198,6 +199,7 @@ func diskBacking(disk *types.VirtualDisk) (DiskDetails, bool) {
 		d.Thin = b.ThinProvisioned != nil && *b.ThinProvisioned
 		d.Encrypted = b.KeyId != nil
 		d.Independent = strings.HasPrefix(b.DiskMode, "independent")
+		d.MultiWriter = b.Sharing == string(types.VirtualDiskSharingSharingMultiWriter)
 		d.Datastore = refValue(b.Datastore)
 		for p := b.Parent; p != nil; p = p.Parent {
 			d.Links++
@@ -223,6 +225,7 @@ func diskBacking(disk *types.VirtualDisk) (DiskDetails, bool) {
 		d.RDMPhysical = b.CompatibilityMode == string(types.VirtualDiskCompatibilityModePhysicalMode)
 		d.RDMDevice, d.RDMLun = b.DeviceName, b.LunUuid
 		d.Independent = strings.HasPrefix(b.DiskMode, "independent")
+		d.MultiWriter = b.Sharing == string(types.VirtualDiskSharingSharingMultiWriter)
 		d.Datastore = refValue(b.Datastore)
 		for p := b.Parent; p != nil; p = p.Parent {
 			d.Links++
