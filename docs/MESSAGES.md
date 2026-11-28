@@ -198,7 +198,7 @@ file listed here.
 | cabi/exports.go:331 | WARN | `%v` (PrepareForAccess or EndAccess) | the call failed. On a connection to an ESXi host both calls fail after signing in, with 20 and the reason `the server is an ESXi host, not vCenter: relocation can be disabled and enabled only through vCenter`, as the reference answers them (D-0052, NET-0005) |
 | cabi/exports.go:348 | WARN | `%v` (Cleanup) | Cleanup failed |
 | internal/lifecycle/lifecycle.go:140 | LOG | `exit` (Exit) | Exit after a successful Init |
-| cabi/exports.go:532 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
+| cabi/exports.go:531 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
 | cabi/exports.go:154 | WARN | `this call is not supported by this version` (under the call's own name) | CheckRepair, Rename, GetConnectParams and the connection and disk operations this version does not implement |
 
 ## Error texts

@@ -23,6 +23,13 @@
 #   make devkit
 #                      developer kit: the runtime kit plus headers, guide, examples
 #                      and pkg-config file (CONTRACT.md §129)
+#
+# The Windows library is built in its own container (D-A007):
+# tools/container/run.sh --win64 make <target>
+#
+#   make check-windows build/windows/vixDiskLib.dll and vixDiskLib.lib, go vet
+#                      with cgo for Windows, the PE gate and the layout probe
+#   make repro-windows two clean builds of the DLL must be byte-identical
 
 SHELL       := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
@@ -56,7 +63,8 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
-.PHONY: all check devkit lib vet vet-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
+.PHONY: all check devkit lib vet vet-windows check-windows lib-windows vet-windows-cgo pe-gate repro-windows \
+        windows-tests fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
@@ -302,6 +310,84 @@ $(BINDIR)/compat_build: tests/consumer/compat_build.c include/vixDiskLib.h inclu
 
 compat-build: $(BINDIR)/compat_build
 	LD_LIBRARY_PATH=$(LIBDIR) $(BINDIR)/compat_build
+
+# ---- Windows library (D-A007) -------------------------------------------------
+
+# The Go code is built as an archive, and the DLL is linked from it with cabi/vixDiskLib.def as its only list of
+# exports; a Go DLL would also export the bridge functions. The link flags are those of Go's own DLL link, and
+# libgcc is linked statically, so the DLL imports only DLLs that are part of Windows.
+# The image base is fixed, as the linker would otherwise derive it from the output path, and so are the names of
+# the import library's members.
+WIN_GEN     := abi/vddk-8.0.3-win64
+WIN_CROSS   := x86_64-w64-mingw32ucrt-
+WIN_DIR     := $(OUT)/windows
+WIN_TMP     := $(OUT)/tmp/windows
+WIN_DLL     := $(WIN_DIR)/vixDiskLib.dll
+WIN_IMPLIB  := $(WIN_DIR)/vixDiskLib.lib
+WIN_GO      := GOOS=windows GOARCH=amd64 CC=$(WIN_CROSS)gcc
+WIN_LDFLAGS := -m64 -shared -mconsole -static-libgcc \
+               -Wl,--nxcompat -Wl,--dynamicbase -Wl,--high-entropy-va -Wl,--no-insert-timestamp \
+               -Wl,--image-base=0x180000000 \
+               -Wl,--major-os-version=6 -Wl,--minor-os-version=1 \
+               -Wl,--major-subsystem-version=6 -Wl,--minor-subsystem-version=1
+WIN_LIBS    := -Wl,--start-group -lmingwex -lmingw32 -Wl,--end-group -lkernel32
+
+check-windows: vet-windows-cgo lib-windows pe-gate windows-tests
+
+lib-windows: $(WIN_DLL) $(WIN_IMPLIB)
+
+vet-windows-cgo:
+	$(WIN_GO) go vet ./...
+
+$(WIN_DLL): $(LIB_SOURCES) cabi/vixDiskLib.def cabi/vixDiskLib.rc Makefile $(OUT)/stamp.txt
+	@mkdir -p $(WIN_DIR) $(WIN_TMP)
+	$(WIN_GO) go build -buildmode=c-archive -ldflags "-buildid= \
+	  -X $(MODULE)/internal/buildinfo.Version=$(VERSION) -X $(MODULE)/internal/buildinfo.Commit=$(COMMIT)" \
+	  -o $(WIN_TMP)/vixdisklib.a ./cabi
+	@# The version resource's numbers, without leading zeros: 26.12.08 is 26,12,8,0.
+	{ echo "#define OVX_VERSION_BIN $$(echo $(VERSION) | awk -F. '{ printf "%d,%d,%d,0", $$1, $$2, $$3 }')"; \
+	  echo '#define OVX_VERSION_STR "$(VERSION)"'; echo '#define OVX_COMMIT_STR "$(COMMIT)"'; } > $(WIN_TMP)/version.h
+	$(WIN_CROSS)windres -I$(WIN_TMP) -O coff -o $(WIN_TMP)/version.o cabi/vixDiskLib.rc
+	$(WIN_CROSS)gcc $(WIN_LDFLAGS) -o $(WIN_TMP)/vixDiskLib.dll cabi/vixDiskLib.def \
+	  -Wl,--whole-archive $(WIN_TMP)/vixdisklib.a -Wl,--no-whole-archive $(WIN_TMP)/version.o $(WIN_LIBS)
+	install -m 0755 $(WIN_TMP)/vixDiskLib.dll $@
+	@sha256sum $@
+
+$(WIN_IMPLIB): cabi/vixDiskLib.def
+	@mkdir -p $(WIN_DIR)
+	cd $(WIN_DIR) && $(WIN_CROSS)dlltool -d $(CURDIR)/$< -D vixDiskLib.dll -l vixDiskLib.lib
+	@sha256sum $@
+
+pe-gate: lib-windows $(BINDIR)/ovxtool
+	$(BINDIR)/ovxtool pe-gate -manifest $(WIN_GEN)/manifest.json -dir $(WIN_DIR) -version $(VERSION)
+
+# Test programs for a Windows host. The layout probe is built against this project's declarations, and its output
+# must equal abi/vddk-8.0.3-win64/layout.json. winload loads the DLL, calls it from several threads and frees it.
+# compat_build is linked with the import library, as a consumer is.
+windows-tests: $(WIN_DIR)/layout_probe.exe $(WIN_DIR)/winload.exe $(WIN_DIR)/compat_build.exe
+
+$(WIN_DIR)/layout_probe.exe: tests/abi/layout_probe.c include/openvix/vixdisklib_abi.h
+	@mkdir -p $(WIN_DIR)
+	$(WIN_CROSS)gcc $(CFLAGS_TEST) -Wl,--no-insert-timestamp -o $@ $<
+
+$(WIN_DIR)/winload.exe: tests/abi/winload.c include/openvix/vixdisklib_abi.h
+	@mkdir -p $(WIN_DIR)
+	$(WIN_CROSS)gcc $(CFLAGS_TEST) -Wl,--no-insert-timestamp -o $@ $<
+
+$(WIN_DIR)/compat_build.exe: tests/consumer/compat_build.c include/vixDiskLib.h include/openvix/vixdisklib_abi.h \
+                             $(WIN_IMPLIB)
+	@mkdir -p $(WIN_TMP)
+	sed -n 's/^#define \(VIX_E_[A-Z0-9_]*\) .*/CODE(\1)/p' include/vixDiskLib.h > $(WIN_TMP)/compat_codes.inc
+	$(WIN_CROSS)gcc $(CFLAGS_TEST) -I$(WIN_TMP) -Wl,--no-insert-timestamp -o $@ tests/consumer/compat_build.c \
+	  $(WIN_IMPLIB)
+
+repro-windows:
+	rm -rf $(OUT)/repro-win-a $(OUT)/repro-win-b
+	GOCACHE=$$(mktemp -d) $(MAKE) --no-print-directory lib-windows OUT=$(OUT)/repro-win-a
+	GOCACHE=$$(mktemp -d) $(MAKE) --no-print-directory lib-windows OUT=$(OUT)/repro-win-b
+	cmp $(OUT)/repro-win-a/windows/vixDiskLib.dll $(OUT)/repro-win-b/windows/vixDiskLib.dll
+	cmp $(OUT)/repro-win-a/windows/vixDiskLib.lib $(OUT)/repro-win-b/windows/vixDiskLib.lib
+	@echo "repro-windows: identical $$(sha256sum $(OUT)/repro-win-a/windows/vixDiskLib.dll | cut -d' ' -f1)"
 
 # ---- reproducibility ---------------------------------------------------------
 

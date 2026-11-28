@@ -1,0 +1,50 @@
+; Copyright 2026 Norvitex OU (AltaStor.com)
+; SPDX-License-Identifier: Apache-2.0
+;
+; The exports of vixDiskLib.dll: the 43 public functions of VDDK 8.0.3, by name (D-A007).
+; Ordinals carry no meaning; consumers bind by name. The import library vixDiskLib.lib is made from this file.
+LIBRARY "vixDiskLib.dll"
+EXPORTS
+    VixDiskLib_AllocateConnectParams
+    VixDiskLib_Attach
+    VixDiskLib_CheckRepair
+    VixDiskLib_Cleanup
+    VixDiskLib_Clone
+    VixDiskLib_Close
+    VixDiskLib_Connect
+    VixDiskLib_ConnectEx
+    VixDiskLib_Create
+    VixDiskLib_CreateChild
+    VixDiskLib_Defragment
+    VixDiskLib_Disconnect
+    VixDiskLib_EndAccess
+    VixDiskLib_Exit
+    VixDiskLib_Flush
+    VixDiskLib_FreeBlockList
+    VixDiskLib_FreeConnectParams
+    VixDiskLib_FreeErrorText
+    VixDiskLib_FreeInfo
+    VixDiskLib_GetConnectParams
+    VixDiskLib_GetErrorText
+    VixDiskLib_GetInfo
+    VixDiskLib_GetMetadataKeys
+    VixDiskLib_GetTransportMode
+    VixDiskLib_Grow
+    VixDiskLib_Init
+    VixDiskLib_InitEx
+    VixDiskLib_IsAttachPossible
+    VixDiskLib_ListTransportModes
+    VixDiskLib_Open
+    VixDiskLib_PrepareForAccess
+    VixDiskLib_QueryAllocatedBlocks
+    VixDiskLib_Read
+    VixDiskLib_ReadAsync
+    VixDiskLib_ReadMetadata
+    VixDiskLib_Rename
+    VixDiskLib_Shrink
+    VixDiskLib_SpaceNeededForClone
+    VixDiskLib_Unlink
+    VixDiskLib_Wait
+    VixDiskLib_Write
+    VixDiskLib_WriteAsync
+    VixDiskLib_WriteMetadata

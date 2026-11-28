@@ -33,7 +33,7 @@ files() {
     git ls-files
   else
     find . -path ./build -prune -o -path ./conformance-work -prune -o -type f -print | sed 's|^\./||'
-  fi | grep -E '\.(go|c|h|sh|py)$|(^|/)Makefile$|(^|/)Containerfile[^/]*$|\.pc\.in$' |
+  fi | grep -E '\.(go|c|h|rc|def|sh|py)$|(^|/)Makefile$|(^|/)Containerfile[^/]*$|\.pc\.in$' |
        grep -v -E '(^|/)testdata/|^include/vixDiskLib\.h$' | sort
 }
 
@@ -50,7 +50,10 @@ while IFS= read -r f; do
     *.go)
       printf '// %s\n// SPDX-License-Identifier: %s\n\n' "$COPYRIGHT" "$LICENSE_ID" >"$tmp"
       cat "$f" >>"$tmp" ;;
-    *.c|*.h)
+    *.def)
+      printf '; %s\n; SPDX-License-Identifier: %s\n;\n' "$COPYRIGHT" "$LICENSE_ID" >"$tmp"
+      cat "$f" >>"$tmp" ;;
+    *.c|*.h|*.rc)
       printf '/*\n * %s\n * SPDX-License-Identifier: %s\n */\n\n' "$COPYRIGHT" "$LICENSE_ID" >"$tmp"
       cat "$f" >>"$tmp" ;;
     *)

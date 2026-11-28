@@ -100,18 +100,27 @@ import libraries, never from code sections, as D-0053 item 5 describes for the L
      of the Windows work.
    - The configuration file passed to `InitEx` and the `OPENVIX_` variables keep their meaning.
 
-7. **Build.** The DLL is cross-built in the pinned build container (§82). Windows hosts still do not build.
-   - A mingw-w64 toolchain for x86-64 is added to the container, pinned by version and SHA-256 as Go is. It
-     targets the Universal C Runtime, as VMware's DLL does, and links libgcc and the thread library statically,
-     so the DLL imports only DLLs that are part of Windows. The toolchain is chosen with the first build that
-     passes the gates and named in §82.
-   - A module definition file, `cabi/vixDiskLib.def`, lists the 43 exports, and the import library is made from
-     it.
+7. **Build.** The DLL is cross-built in a second pinned build container, `tools/container/Containerfile.win64`
+   (§82), next to the EL8 container, which does not change (chosen 2026-11-28). Windows hosts still do not
+   build.
+   - The toolchain is mingw-w64 GCC 14.2 for the Universal C Runtime, with binutils 2.44 and mingw-w64 12.0,
+     from Debian 13: the base image is pinned by digest, the package archive by snapshot date and the packages by
+     version, and Go is the one of the EL8 container, pinned by SHA-256. The DLL uses the Universal C Runtime,
+     as VMware's DLL does, and links libgcc statically, so it imports only DLLs that are part of Windows:
+     `KERNEL32.dll` and the C runtime's `api-ms-win-crt-*` sets.
+   - The Go code is built as an archive, and the cross compiler links the DLL from it with the flags of Go's own
+     DLL link. A DLL built by Go would also export the bridge functions, because Go adds an export list of its
+     own.
+   - A module definition file, `cabi/vixDiskLib.def`, lists the 43 exports. It is the DLL's only export list,
+     and the import library is made from it.
    - The DLL carries a version resource with LibreVDDK's name and version (§86), and no VMware names or marks.
-   - The PE timestamp is left out, so `make repro` also proves the DLL byte-identical.
+   - The PE timestamp is left out and the image base is fixed, so `make repro-windows` proves the DLL and its
+     import library byte-identical.
    - A PE gate checks the machine type, the exports against the manifest, the imported DLLs against an allowed
-     list, and the ASLR, high-entropy ASLR and DEP flags. `make check` also runs `go vet` for Windows and
-     compiles the layout pins for Windows.
+     list, the ASLR, high-entropy ASLR and DEP flags, the version resource and the import library.
+   - `make check` runs `go vet` for Windows without cgo. `make check-windows`, in the Windows container, runs it
+     with cgo, builds the DLL, which compiles the layout pins for Windows, runs the PE gate and builds the test
+     programs for a Windows host.
 
 8. **Reference.** VDDK 8.0.3 for Windows supplies the interface facts: the exports, the binding by name and the
    layout probe. VDDK 9.1 for Windows is the reference library for the Windows tests, for reads and writes
@@ -157,7 +166,8 @@ To be applied with the first Windows build, in one revision:
 - **§49.** The Windows packages and their hashes; VDDK 9.1 for Windows is the reference for Windows tests (point 8).
 - **§81.** The target table gains `windows/amd64`, Windows 10 and Windows Server 2016 or newer, the Universal C
   Runtime; the sentence that puts Windows builds outside the scope goes.
-- **§82.** The cross toolchain, pinned like Go; `make repro` covers the DLL.
+- **§82.** The Windows build container and its toolchain, pinned like the EL8 container; `make repro-windows`
+  covers the DLL.
 - **§122.** HotAdd is not built for Windows (point 4).
 - **§124.** The Windows swap test with the 8.0.3 package's sample program (point 9).
 - **§125.** Windows lab hosts run cross-built test programs over SSH; every other project step stays in Linux

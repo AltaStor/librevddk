@@ -1,0 +1,41 @@
+/*
+ * Copyright 2026 Norvitex OU (AltaStor.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * The version resource of vixDiskLib.dll: LibreVDDK's name and build version (CONTRACT.md section 86), with no
+ * VMware names or marks (D-A007). The build writes version.h with the version and the commit.
+ */
+#include <winver.h>
+
+#include "version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     OVX_VERSION_BIN
+PRODUCTVERSION  OVX_VERSION_BIN
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_DLL
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+   BLOCK "StringFileInfo"
+   BEGIN
+      BLOCK "040904B0"
+      BEGIN
+         VALUE "CompanyName",      "Norvitex OU (AltaStor.com)"
+         VALUE "FileDescription",  "LibreVDDK disk library"
+         VALUE "FileVersion",      OVX_VERSION_STR " (" OVX_COMMIT_STR ")"
+         VALUE "InternalName",     "vixDiskLib"
+         VALUE "LegalCopyright",   "Copyright 2026 Andrija Panic and the OpenVDDK contributors, Norvitex OU (AltaStor.com). Apache License 2.0."
+         VALUE "OriginalFilename", "vixDiskLib.dll"
+         VALUE "ProductName",      "LibreVDDK"
+         VALUE "ProductVersion",   OVX_VERSION_STR
+      END
+   END
+   BLOCK "VarFileInfo"
+   BEGIN
+      VALUE "Translation", 0x0409, 1200
+   END
+END

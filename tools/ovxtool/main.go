@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 // Command ovxtool holds the project's ABI and conformance tooling:
@@ -6,6 +7,7 @@
 //	ovxtool elf-facts [-manifest M] LIB   machine-readable ELF/ABI facts; with
 //	                                      -manifest the public form (D-0054)
 //	ovxtool abi-gate -manifest M -reference R -libdir DIR
+//	ovxtool pe-gate -manifest W -dir DIR [-version V]  the Windows DLL against its manifest (D-A007)
 //	ovxtool layout-check -expected E CANDIDATE.json
 //	ovxtool conform-diff -expect X REFERENCE.txt CANDIDATE.txt
 //	ovxtool ledger -manifest M            render COMPATIBILITY.md
@@ -31,6 +33,8 @@ func main() {
 		err = cmdElfFacts(args)
 	case "abi-gate":
 		err = cmdABIGate(args)
+	case "pe-gate":
+		err = cmdPEGate(args)
 	case "layout-check":
 		err = cmdLayoutCheck(args)
 	case "conform-diff":
@@ -55,6 +59,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: ovxtool elf-facts|abi-gate|layout-check|conform-diff|ledger|defer-go-init|tracediff|compat-header|sbom [flags]")
+	fmt.Fprintln(os.Stderr, "usage: ovxtool elf-facts|abi-gate|pe-gate|layout-check|conform-diff|ledger|defer-go-init|tracediff|compat-header|sbom [flags]")
 	os.Exit(2)
 }

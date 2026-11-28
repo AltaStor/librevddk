@@ -5,7 +5,7 @@
  */
 
 /*
- * C ABI boundary for libvixDiskLib.so.8.0.3.
+ * C ABI boundary for libvixDiskLib.so.8.0.3 and, on Windows, vixDiskLib.dll.
  *
  * This file owns everything that must be exact at the C level: exported
  * signatures, memory handed to consumers (always C heap, never Go memory),
@@ -22,8 +22,12 @@
  *   - Init/InitEx called from inside a callback return VIX_E_OBJECT_IS_BUSY
  *     and Exit called from inside a callback is ignored.
  */
+#ifdef _WIN32
+#include <windows.h>
+#else
 #define _GNU_SOURCE
 #include <pthread.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,15 +35,25 @@
 #include "bridge.h"
 #include "_cgo_export.h"
 
+#ifdef _WIN32
+/* The DLL exports exactly the functions that cabi/vixDiskLib.def lists (D-A007). */
+#define OVX_API
+#else
 #define OVX_API __attribute__((visibility("default")))
+#endif
 
-/* ---- deferred Go runtime start ----------------------------------------------
+/* ---- Go runtime start ---------------------------------------------------------
  *
- * A Go c-shared library normally starts the Go runtime, and its threads,
- * from .init_array when the library is loaded. Consumers such as nbdkit's
- * VDDK plugin load the library, fork, and only then initialize it in the
- * child; threads do not survive fork, so the child would deadlock on its
- * first call into Go.
+ * On Windows there is no fork, and the runtime starts when the DLL is loaded,
+ * as Go starts it in any DLL; a call that comes early waits for it. A Go
+ * runtime cannot be unloaded, so the DLL pins itself at load: FreeLibrary then
+ * leaves it in memory and later calls keep working (D-A007).
+ *
+ * On Linux the start is deferred. A Go c-shared library normally starts the
+ * Go runtime, and its threads, from .init_array when the library is loaded.
+ * Consumers such as nbdkit's VDDK plugin load the library, fork, and only
+ * then initialize it in the child; threads do not survive fork, so the child
+ * would deadlock on its first call into Go.
  *
  * After linking, `ovxtool defer-go-init` exchanges the targets of two
  * relocations: the runtime's .init_array slot (_rt0_amd64_linux_lib) then
@@ -52,6 +66,21 @@
  * Forking after that first call is no more supported than with the
  * reference, whose InitEx also starts threads.
  */
+#ifdef _WIN32
+
+__attribute__((constructor)) static void pin_library(void)
+{
+   static const char anchor;
+   HMODULE self;
+
+   GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                      (LPCWSTR)(const void *)&anchor, &self);
+}
+
+#define OVX_GUARD(f) (f)
+
+#else
+
 typedef void (*ovx_rt0_fn)(int argc, char **argv, char **envp);
 
 static int g_argc;
@@ -87,9 +116,12 @@ static inline void go_runtime(void)
    pthread_once(&g_go_once, go_start);
 }
 
+#define OVX_GUARD(f) (go_runtime(), (f))
+
+#endif
+
 /* Every call into Go goes through one of these guards. `make check`
  * verifies that each `//export ovx_go_*` in exports.go has one. */
-#define OVX_GUARD(f) (go_runtime(), (f))
 #define ovx_go_init(...)                 OVX_GUARD(ovx_go_init(__VA_ARGS__))
 #define ovx_go_exit(...)                 OVX_GUARD(ovx_go_exit(__VA_ARGS__))
 #define ovx_go_list_transport_modes(...) OVX_GUARD(ovx_go_list_transport_modes(__VA_ARGS__))
@@ -124,11 +156,73 @@ enum {
    E_OBJECT_BUSY = 5,
 };
 
-/* ---- callbacks ----------------------------------------------------------- */
+/* ---- callbacks -----------------------------------------------------------
+ *
+ * The lock is shared while a callback runs and exclusive while callbacks are
+ * replaced. Each thread marks the time it spends in a callback.
+ */
+
+#ifdef _WIN32
+
+static SRWLOCK g_cb_lock = SRWLOCK_INIT;
+#define cb_read_lock()    AcquireSRWLockShared(&g_cb_lock)
+#define cb_read_unlock()  ReleaseSRWLockShared(&g_cb_lock)
+#define cb_write_lock()   AcquireSRWLockExclusive(&g_cb_lock)
+#define cb_write_unlock() ReleaseSRWLockExclusive(&g_cb_lock)
+
+static INIT_ONCE g_tls_once = INIT_ONCE_STATIC_INIT;
+static DWORD g_tls = TLS_OUT_OF_INDEXES;
+
+static BOOL CALLBACK tls_alloc(PINIT_ONCE once, PVOID param, PVOID *context)
+{
+   (void)once;
+   (void)param;
+   (void)context;
+   g_tls = TlsAlloc();
+   return TRUE;
+}
+
+static int tls_ready(void)
+{
+   InitOnceExecuteOnce(&g_tls_once, tls_alloc, NULL, NULL);
+   return g_tls != TLS_OUT_OF_INDEXES;
+}
+
+static int in_callback(void)
+{
+   return tls_ready() && TlsGetValue(g_tls) != NULL;
+}
+
+/* Without a slot for the mark no callback runs, so none can run recursively. */
+static int mark_callback(int on)
+{
+   return tls_ready() && TlsSetValue(g_tls, on ? (LPVOID)1 : NULL);
+}
+
+#else
 
 static pthread_rwlock_t g_cb_lock = PTHREAD_RWLOCK_INITIALIZER;
+#define cb_read_lock()    pthread_rwlock_rdlock(&g_cb_lock)
+#define cb_read_unlock()  pthread_rwlock_unlock(&g_cb_lock)
+#define cb_write_lock()   pthread_rwlock_wrlock(&g_cb_lock)
+#define cb_write_unlock() pthread_rwlock_unlock(&g_cb_lock)
+
+static __thread int t_in_cb;
+
+static int in_callback(void)
+{
+   return t_in_cb;
+}
+
+static int mark_callback(int on)
+{
+   t_in_cb = on;
+   return 1;
+}
+
+#endif
+
 static VixDiskLibGenericLogFunc *g_cb[3];
-static __thread int t_cb_depth;
 
 static void call_with_va_list(VixDiskLibGenericLogFunc *fn, const char *fmt, ...)
 {
@@ -143,19 +237,21 @@ int ovx_c_emit(int level, const char *msg)
    if (level < OVX_LOG_INFO || level > OVX_LOG_PANIC || msg == NULL) {
       return OVX_EMIT_SUPPRESSED;
    }
-   if (t_cb_depth > 0) {
+   if (in_callback()) {
       return OVX_EMIT_SUPPRESSED;
    }
    int rc = OVX_EMIT_NO_CALLBACK;
-   pthread_rwlock_rdlock(&g_cb_lock);
+   cb_read_lock();
    VixDiskLibGenericLogFunc *fn = g_cb[level];
    if (fn != NULL) {
-      t_cb_depth++;
-      call_with_va_list(fn, "%s", msg);
-      t_cb_depth--;
-      rc = OVX_EMIT_DELIVERED;
+      rc = OVX_EMIT_SUPPRESSED;
+      if (mark_callback(1)) {
+         call_with_va_list(fn, "%s", msg);
+         mark_callback(0);
+         rc = OVX_EMIT_DELIVERED;
+      }
    }
-   pthread_rwlock_unlock(&g_cb_lock);
+   cb_read_unlock();
    return rc;
 }
 
@@ -164,14 +260,14 @@ static void set_callbacks(VixDiskLibGenericLogFunc *log,
                           VixDiskLibGenericLogFunc *panic,
                           VixDiskLibGenericLogFunc *saved[3])
 {
-   pthread_rwlock_wrlock(&g_cb_lock);
+   cb_write_lock();
    if (saved != NULL) {
       memcpy(saved, g_cb, sizeof g_cb);
    }
    g_cb[OVX_LOG_INFO] = log;
    g_cb[OVX_LOG_WARN] = warn;
    g_cb[OVX_LOG_PANIC] = panic;
-   pthread_rwlock_unlock(&g_cb_lock);
+   cb_write_unlock();
 }
 
 /* ---- lifecycle ------------------------------------------------------------ */
@@ -185,7 +281,7 @@ static VixError init_common(uint32_t major, uint32_t minor,
 {
    VixDiskLibGenericLogFunc *saved[3];
 
-   if (t_cb_depth > 0) {
+   if (in_callback()) {
       return E_OBJECT_BUSY;
    }
    set_callbacks(log, warn, panic, saved);
@@ -219,7 +315,7 @@ VixDiskLib_Init(uint32_t majorVersion, uint32_t minorVersion,
 OVX_API void
 VixDiskLib_Exit(void)
 {
-   if (t_cb_depth > 0) {
+   if (in_callback()) {
       return;
    }
    ovx_go_exit();
@@ -326,13 +422,18 @@ VixDiskLib_FreeInfo(VixDiskLibInfo *info)
 }
 
 VixDiskLibBlockList *
-ovx_c_alloc_blocklist(uint32_t n)
+ovx_c_make_blocklist(const uint64_t *blocks, uint32_t n)
 {
    size_t size = offsetof(VixDiskLibBlockList, blocks) +
                  (size_t)(n ? n : 1) * sizeof(VixDiskLibBlock);
    VixDiskLibBlockList *l = calloc(1, size);
-   if (l != NULL) {
-      l->numBlocks = n;
+   if (l == NULL) {
+      return NULL;
+   }
+   l->numBlocks = n;
+   for (uint32_t i = 0; i < n; i++) {
+      l->blocks[i].offset = blocks[2 * i];
+      l->blocks[i].length = blocks[2 * i + 1];
    }
    return l;
 }
