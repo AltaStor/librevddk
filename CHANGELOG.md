@@ -6,12 +6,15 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## v26.11.28
+## v26.11.29
 
-Fixes of the write path's review (docs/SECURITY-REVIEW-26.11.27.md), an
-asynchronous `WriteAsync` over NBDSSL and NBD, and the first Windows build
-(D-A007). A configuration file of 26.11.27 keeps working, and on Linux the
-exported interface (ABI) and the headers are unchanged.
+The first release since 26.11.27: fixes of the write path's review
+(docs/SECURITY-REVIEW-26.11.27.md), an asynchronous `WriteAsync` over
+NBDSSL and NBD, the first Windows build (D-A007), and a README that shows
+how to switch writes on. A configuration file of 26.11.27 keeps working,
+and on Linux the exported interface (ABI) and the headers are unchanged.
+The contract and the records name 26.11.28, the source version in which
+most of these changes were made; it was not released on its own.
 
 ### Windows
 
@@ -50,8 +53,9 @@ exported interface (ABI) and the headers are unchanged.
   requests of several calls, and of `Write` from several threads, are in
   flight together, up to the new key `OpenVDDK.nbd.write.inFlight`
   (default 16; `1` sends one at a time). Reads, `Flush` and `Close` wait
-  for every write accepted before them, and `Wait` for every callback. After a refused write, `Flush` and `Close` return the
-  refusal, not the 14009 of the writes that were in flight with it.
+  for every write accepted before them, and `Wait` for every callback.
+  After a refused write, `Flush` and `Close` return the refusal, not the
+  14009 of the writes that were in flight with it.
   Over HotAdd `WriteAsync` is unchanged: the write is made before it
   returns, as with VMware's library.
 
@@ -76,10 +80,11 @@ exported interface (ABI) and the headers are unchanged.
 - The contract's LibreVDDK document version 26.11.28 holds the review's
   fixes (§37, §126.5, §131), 26.11.28.1 the asynchronous `WriteAsync`
   (§131), and 26.11.28.2 the Windows build (D-A007: §6, §8 to §11.1, §49,
-  §81, §82, §122 to §125, §127, §129). D-A008 records it and amends D-A002; D-A001 and D-A002 record
-  the review's fixes. NBD-A004 records the first runs of
-  `WriteAsync` with writes in flight over NBDSSL, and NBD-A005 nbdkit's
-  VDDK plugin writing through LibreVDDK and through VMware's library.
+  §81, §82, §122 to §125, §127, §129). D-A008 records the asynchronous
+  `WriteAsync` and amends D-A002; D-A001 and D-A002 record the review's
+  fixes. NBD-A004 records the first runs of `WriteAsync` with writes in
+  flight over NBDSSL, and NBD-A005 nbdkit's VDDK plugin writing through
+  LibreVDDK and through VMware's library.
 - SECURITY.md and the review say what was fixed. The kit's README and
   KNOWN-DIFFERENCES.md, the developer guide and ARCHITECTURE.md describe
   `WriteAsync` and the multi-writer refusal.
@@ -87,6 +92,13 @@ exported interface (ABI) and the headers are unchanged.
   the compatibility matrix and COMPATIBILITY.md gain Windows sections;
   THIRD-PARTY-NOTICES names the mingw-w64 runtime and libgcc code inside
   the DLL, and the DLL's SBOM lists them.
+- The README describes how to switch writes on, with examples: the keys
+  in the file passed to `InitEx`, nbdkit's VDDK plugin with `config=`, the
+  environment of one command, a systemd service and Windows, the log line
+  that confirms a switch, and the calls a program makes to write. It also
+  sums up what may be written and points to the user guide for the rest.
+- The README names the project a Vendor Dependency Delete Kit (VDDK), and
+  its lines are wrapped at 100 characters.
 
 ## v26.11.27
 
