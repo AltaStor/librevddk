@@ -192,7 +192,8 @@ The library therefore:
 - checks the proxy's LVM configuration (`lvmconfig`) at the first HotAdd
   Open of a process, and again whenever `lvmconfig` or a file in
   `/etc/lvm` or `/etc/lvm/devices` changes (D-0050). It refuses the Open
-  unless LVM is restricted:
+  unless LVM is not installed (no `lvmconfig` in `/usr/sbin`, `/sbin` or
+  `/usr/bin`) or is restricted:
   - either `use_devicesfile=1` with an existing devices file,
   - or an operator `global_filter` that does not accept every device.
 
@@ -218,10 +219,10 @@ off on such a worker (`AUTO -all` in `mdadm.conf`).
 **Required proxy configuration.** Use the LVM devices file. It is the
 default on EL9, where `lvmdevices` lists only the proxy's own physical
 volumes. Alternatively, set a `global_filter` in `/etc/lvm/lvm.conf` that
-accepts only the proxy's own disks. `disk.EnableUUID=TRUE` on the proxy
-VM is no longer required: like VDDK, the library sets it (and
-`disk.AllowDupUUID`) before its first attach, unless
-`OpenVDDK.hotadd.configureProxy = "false"` (D-0016).
+accepts only the proxy's own disks. A proxy without LVM installed needs
+neither. `disk.EnableUUID=TRUE` on the proxy VM is no longer required:
+like VDDK, the library sets it (and `disk.AllowDupUUID`) before its first
+attach, unless `OpenVDDK.hotadd.configureProxy = "false"` (D-0016).
 
 **Identity checks (§57, §126.4, §126.5).** The proxy is identified by its
 SMBIOS UUID, corroborated by its own disks' WWIDs or, when its disks carry

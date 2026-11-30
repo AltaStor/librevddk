@@ -116,12 +116,12 @@ writes need (`runtime/README.md`, "vCenter privileges").
 - HotAdd: the reader is a VM in the same vCenter, on a host that sees the
   source datastore, with a BIOS UUID of its own (or other transports listed
   after `hotadd`), free PVSCSI slots, and an LVM configuration that leaves
-  attached disks alone (`runtime/README.md`).
+  attached disks alone, or no LVM (`runtime/README.md`).
 - NBDSSL and NBD: HTTPS to vCenter and TCP 902 to the source VM's ESXi host
   (or its vSphere Backup NFC address); any Linux machine. For NBDSSL speed
   the reader's CPU needs AES instructions; a reader VM should get the
   host's CPU features (NBD-0022, NBD-0023).
 - vCenter privileges: `runtime/README.md`, "vCenter privileges".
 - Writes: a switch outside the program per transport family; for HotAdd
-  also the worker's disk ID settings and its LVM restricted
-  (`runtime/README.md`, "Writing").
+  also the worker's disk ID settings and its LVM restricted or not
+  installed (`runtime/README.md`, "Writing").

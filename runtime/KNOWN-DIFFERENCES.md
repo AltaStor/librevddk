@@ -358,7 +358,8 @@ same bytes and allocated the same space (HOTADD-A004).
   worker `persistent`; LibreVDDK attaches it `independent_persistent`, so a
   snapshot of the worker taken during the copy does not capture the
   writes. A HotAdd write needs the disk to be identified by its disk ID and
-  always needs the worker's LVM restricted (`README.md`, "Writing").
+  always needs the worker's LVM restricted, unless LVM is not installed
+  (`README.md`, "Writing").
 - **`Close` flushes.** VMware's library syncs only at `Flush`; at `Close`
   it does not. LibreVDDK flushes at `Close` as well (`fdatasync` over HotAdd,
   the flush message over NBDSSL and NBD), and `Close` returns an error when

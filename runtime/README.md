@@ -149,8 +149,9 @@ upgrade of the library.
   (`OpenVDDK.hotadd.configureProxy = "false"`) or vCenter refuses the
   change, HotAdd cannot write and the open moves on to the next listed
   transport. They also need an LVM devices file or filter on the worker,
-  always (requirement 6; `OpenVDDK.hotadd.hostSafety = "warn"` does not
-  relax it for writes). The disk is attached `independent_persistent`.
+  always, unless LVM is not installed there (requirement 6;
+  `OpenVDDK.hotadd.hostSafety = "warn"` does not relax it for writes). The
+  disk is attached `independent_persistent`.
 - **A datastore that fills.** Over HotAdd, ESXi stops the worker VM with an
   out-of-space question instead of failing the write, and every copy on
   that worker stops with it. Before a thin disk or a delta is attached for
@@ -315,9 +316,10 @@ For HotAdd the reader runs inside a VM in vSphere (the "worker" or
 6. **LVM must not touch attached disks.** Source disks often carry LVM
    volumes. The worker needs an LVM devices file (the default on Enterprise
    Linux 9) or a `global_filter` that leaves attached disks alone. Without
-   one, Open refuses (see `OpenVDDK.hotadd.hostSafety`). The library asks
-   `lvmconfig` at the first HotAdd Open of a process, and again only when
-   the LVM configuration files change.
+   one, Open refuses (see `OpenVDDK.hotadd.hostSafety`). A worker without
+   LVM (no `lvm2` package, so no `lvmconfig`) needs neither. The library
+   asks `lvmconfig` at the first HotAdd Open of a process, and again only
+   when the LVM configuration files change.
 
    **A restart with a disk attached.** If the worker restarts while a
    source disk is still attached (a crash, a reset, a power loss), LVM in

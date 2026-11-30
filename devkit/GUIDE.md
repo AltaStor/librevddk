@@ -438,7 +438,7 @@ err = VixDiskLib_Close(disk);
   (a thin disk or a delta on a nearly full datastore; with nothing writable
   after HotAdd, `Open` fails with 8). A write never moves from NBDSSL to
   clear-text NBD. A HotAdd write also needs the worker's disk ID settings
-  and its LVM restricted (`OPERATIONS.md`).
+  and its LVM restricted, unless LVM is not installed (`OPERATIONS.md`).
 - **Requests.** Offsets and lengths are in 512-byte sectors, as for reads.
   A write that reaches past the end of the disk fails with 16007 and
   writes nothing. `WriteAsync` returns `VIX_ASYNC`. Over NBDSSL and NBD it

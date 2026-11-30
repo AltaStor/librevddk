@@ -171,7 +171,8 @@ VixDiskLib_Close(disk);
 - A write open tries the listed transports whose switch is on, in the list's order. It never moves
   from NBDSSL to clear-text NBD. A write over NBD crosses the network unencrypted and can be read
   and changed on the way, and the log warns at each such open.
-- HotAdd writes need the worker's disk ID settings and an LVM devices file or filter on the worker.
+- HotAdd writes need the worker's disk ID settings and an LVM devices file or filter on the worker,
+  unless LVM is not installed there.
   Before a thin disk or a delta is attached for writing, its datastore's free space is checked, as
   ESXi stops the worker VM with a question when a datastore fills under HotAdd.
 - `WriteMetadata`, `Shrink` and `Defragment` fail with 6 on a disk open for writing.

@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.11.28.2  
+**LibreVDDK Document version:** 26.11.30  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -240,6 +240,9 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
     reference for the Windows tests, which run on Windows lab hosts with
     nbdkit's VDDK plugin and the project's consumers (§49, §124, §125);
   - the Windows runtime and developer kits (§127, §129).
+- LibreVDDK 26.11.30 — HotAdd host safety: a proxy without LVM passes the
+  check, as the library has always done; the devices file or filter is
+  required only where LVM is installed (§126.8).
 
 ---
 
@@ -3970,11 +3973,13 @@ undefined until the copy is run again.
 Attaching guest disks lets the proxy's LVM see guest metadata
 (HOTADD-0001). By default HotAdd Open requires an LVM devices file or an
 operator-defined global filter on the proxy, and is refused otherwise
-(`OpenVDDK.hotadd.hostSafety`, default enforce). The value `warn` turns the
-refusal into a logged warning. SECURITY.md documents the required proxy
-configuration. The answer is remembered for the process and read again
-when `lvmconfig` or a file in `/etc/lvm` or `/etc/lvm/devices` changes;
-a failure to read it is never remembered (D-0050).
+(`OpenVDDK.hotadd.hostSafety`, default enforce). A proxy without LVM, on
+which no `lvmconfig` is found, needs neither and passes the check. The
+value `warn` turns the refusal into a logged warning. SECURITY.md documents
+the required proxy configuration. The answer is remembered for the process
+and read again when `lvmconfig` or a file in `/etc/lvm` or
+`/etc/lvm/devices` changes; a failure to read it is never remembered
+(D-0050).
 
 For a disk opened for writing the check is always enforced: `warn` does
 not relax it (D-A003).
