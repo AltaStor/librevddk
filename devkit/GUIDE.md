@@ -161,6 +161,25 @@ definition file `vixDiskLib.def` it is made from (D-A007).
   with `LoadLibrary`. The DLL needs only Windows: no Visual C++ runtime and no other DLL of its own. It stays
   loaded once loaded, and the Go runtime inside it starts at load, so there is no fork rule on Windows.
 
+### Go programs
+
+A Go program uses the library through cgo, as it would use VMware's: include `vixDiskLib.h`, link with
+`-lvixDiskLib` or through pkg-config on Linux, and with `vixDiskLib.lib` on Windows. The C interface is the only
+interface; the library's Go packages are internal.
+
+- **Two Go runtimes.** The library runs a Go runtime of its own, and both runtimes stop goroutines with SIGURG.
+  On Linux the library's runtime starts at the first call into the library, after the program's runtime has
+  installed its SIGURG handler. The library then calls both handlers for each SIGURG, so the program's
+  collections and scheduling keep working (D-A009). LibreVDDK 26.11.29 and OpenVDDK 0.7.5 do not: there a Go
+  program hangs in its first garbage collection that meets a goroutine in a loop without a function call.
+- **Your own SIGURG handler**, in C or through `os/signal`, also receives the library's SIGURG signals, which
+  carry nothing to read. Install it before the first call into the library; one installed later replaces the
+  library's handler, and the library's goroutines then stop only at function calls.
+- **Message callbacks** receive a `va_list`, which Go cannot take. Write the callback in C, format the message
+  with `vsnprintf`, and pass the line to a Go function exported with `//export`.
+- **Buffers** of `ReadAsync` and `WriteAsync` must be C memory, such as from `C.malloc`: the library uses them
+  after the call returns, and cgo forbids C to keep a Go pointer. `Read` and `Write` may take Go memory.
+
 ## 2. The life of a program
 
 ```text

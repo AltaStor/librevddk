@@ -16,6 +16,7 @@ CONTRACT.md §59–§78; the binding list of HotAdd tests is
 | `abi-gate` | ELF identity, SONAME, links, version nodes, export set and bindings, dependency set, glibc floor, hardening (§9, §85), deferred Go runtime start and versioned imports (§11.1) |
 | `cabi-guard` | every Go export called from C starts the Go runtime first (§11.1) |
 | `fork-test` | load, fork, initialize in the child under a watchdog, as nbdkit does (§11.1) |
+| `signal-test` | a C program's SIGURG handler sees the signals it raises after `InitEx`, and a Go program with busy loops on every processor calls the library and collects garbage, both under a time limit (§11.2) |
 | `layout` | 60 sizes/offsets equal the reference layout (§10) |
 | `conformance` | 76 offline cases against the candidate, compared with the **recorded** reference transcript; every difference must be listed in `abi/vddk-8.0.3/differential-expectations.json` (§61, §62) |
 | `ledger-check` | `COMPATIBILITY.md` matches the manifest |

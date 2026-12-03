@@ -70,13 +70,14 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
 .PHONY: all check devkit lib vet vet-windows check-windows lib-windows vet-windows-cgo pe-gate repro-windows \
-        windows-tests nbdkit-windows runtime-windows devkit-windows env-report-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test cabi-guard FORCE \
+        windows-tests nbdkit-windows runtime-windows devkit-windows env-report-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test signal-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
 all: lib
 
-check: headers fmt-check vet vet-windows cabi-guard test race lib abi-gate fork-test layout conformance vixcopy admin trace ledger-check sbom \
+check: headers fmt-check vet vet-windows cabi-guard test race lib abi-gate fork-test signal-test layout conformance vixcopy admin trace \
+       ledger-check sbom \
        compat-header compat-build
 
 # ---- library ---------------------------------------------------------------
@@ -103,7 +104,7 @@ $(LIBDIR)/$(SONAME): $(LIB_SOURCES) Makefile $(BINDIR)/ovxtool $(OUT)/stamp.txt
 # ---- Go checks -------------------------------------------------------------
 
 fmt-check:
-	@out=$$(gofmt -l cabi cmd internal tools); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l cabi cmd internal tools tests/gohost); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 vet:
 	go vet ./...
@@ -155,6 +156,15 @@ $(BINDIR)/conformance: tests/abi/conformance.c include/openvix/vixdisklib_abi.h
 $(BINDIR)/forktest: tests/abi/forktest.c include/openvix/vixdisklib_abi.h
 	@mkdir -p $(BINDIR)
 	gcc $(CFLAGS_TEST) -o $@ $< -ldl
+
+$(BINDIR)/sigurgtest: tests/abi/sigurgtest.c include/openvix/vixdisklib_abi.h
+	@mkdir -p $(BINDIR)
+	gcc $(CFLAGS_TEST) -o $@ $< -ldl
+
+# A Go program that links the library by SONAME, as a backup tool written in Go does (D-A009).
+$(BINDIR)/gohost: tests/gohost/main.go tests/gohost/log.c tests/gohost/go.mod include/vixDiskLib.h $(LIBDIR)/$(SONAME)
+	@mkdir -p $(BINDIR)
+	cd tests/gohost && CGO_LDFLAGS="-L$(abspath $(LIBDIR))" go build -o $(abspath $(BINDIR))/gohost .
 
 # Consumer for library swap tests: linked by SONAME like a real consumer.
 $(BINDIR)/vixcopy: tests/consumer/vixcopy.c tests/consumer/sha256.c tests/consumer/sha256.h \
@@ -250,6 +260,12 @@ cabi-guard:
 # Load, fork, initialize in the child (nbdkit's order): must not hang.
 fork-test: lib $(BINDIR)/forktest
 	$(BINDIR)/forktest $(CURDIR)/$(LIBDIR)/$(SONAME)
+
+# The program's own SIGURG handler, of C or of its own Go runtime, keeps working once the library's runtime starts
+# (D-A009). A Go program hangs in its garbage collector when it does not; the time limit turns that into a failure.
+signal-test: lib $(BINDIR)/sigurgtest $(BINDIR)/gohost
+	timeout 60 $(BINDIR)/sigurgtest $(abspath $(LIBDIR))/$(SONAME)
+	LD_LIBRARY_PATH=$(abspath $(LIBDIR)) timeout 120 $(BINDIR)/gohost
 
 conformance: lib $(BINDIR)/conformance $(BINDIR)/ovxtool
 	@rm -rf $(OUT)/conformance && mkdir -p $(OUT)/conformance

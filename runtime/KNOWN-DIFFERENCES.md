@@ -115,6 +115,13 @@ writes with VMware's VDDK 9.1 (see "Writing").
   BIOS geometry (in `GetInfo` and as the metadata keys
   `geometry.biosCylinders`, `geometry.biosHeads`, `geometry.biosSectors`);
   8.0.3 and LibreVDDK report none (NBD-0005, NBD-0010, NBD-0017).
+- **SIGURG on Linux.** VMware's library leaves SIGURG alone. LibreVDDK's Go
+  runtime installs a SIGURG handler at the first call into the library.
+  When the program had one already, as every Go program has, LibreVDDK
+  calls the program's handler after its own for each SIGURG, so a Go
+  program that uses the library through cgo keeps working. The program's
+  handler therefore also receives the library's SIGURG signals, which
+  carry nothing to read (D-A009).
 
 ## Windows
 
