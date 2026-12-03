@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.11.30  
+**LibreVDDK Document version:** 26.12.03  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -243,6 +243,10 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
 - LibreVDDK 26.11.30 — HotAdd host safety: a proxy without LVM passes the
   check, as the library has always done; the devices file or filter is
   required only where LVM is installed (§126.8).
+- LibreVDDK 26.12.03 — Go programs (D-A009): on Linux, when the start of the
+  library's Go runtime replaces a SIGURG handler of the process, the library
+  calls both, so a Go program that uses the library through cgo keeps its
+  own runtime's signals; `make signal-test` (§11.2).
 
 ---
 
@@ -729,6 +733,28 @@ with Windows primitives (one-time initialization, slim reader/writer locks,
 thread-local storage). `ovxtool defer-go-init` and `make fork-test` are
 Linux-only; on Windows `tests/abi/winload.c` loads the DLL, calls it from
 several threads, frees it and calls it again.
+
+## 11.2 Programs with a Go runtime of their own (D-A009)
+
+A Go program SHALL be able to use the library through cgo, linked or loaded
+with `dlopen`. Such a program runs a Go runtime of its own besides the
+library's, and both stop goroutines with SIGURG.
+
+- On Linux, when the start of the library's runtime replaces a SIGURG
+  handler that the process had, the library SHALL install a SIGURG handler
+  that calls the runtime's handler and then the replaced one. A handler
+  installed without `SA_SIGINFO` is called with the signal number alone.
+- When SIGURG had no handler (default or ignored), the library SHALL NOT
+  install anything beyond its runtime's handler.
+- The program's handler also receives the SIGURG signals of the library's
+  runtime. A handler installed after the first call into the library
+  replaces the chain; the library then works without stopping its
+  goroutines by signal.
+- `make signal-test` runs a C program with its own SIGURG handler and a Go
+  program that keeps every processor busy, calls the library and collects
+  garbage, both under a time limit.
+
+On Windows a Go runtime stops threads without signals, and nothing changes.
 
 ---
 
@@ -3630,6 +3656,7 @@ revision (§117).
 | D-A006 | 2026-11-27 | The runtime kit holds what a program needs to run with the library: the library and its links, `lib64`, `openvddk-admin`, the user guide and the licence files, without the headers and the example; its gate checks the SONAME, the exports and the links instead of building the example; the developer kit carries `read-disk.c` and the `lib64` link; the source folder `evalkit/` and the script `tools/evalkit.sh` are renamed `runtime/` and `tools/runtime.sh`, `make evalkit` stays as the old name (amends D-0041, D-0055) | §127, §129 |
 | D-A007 | 2026-11-28 | A Windows build: `vixDiskLib.dll` with the 43 public functions of VDDK 8.0.3 by name and the Windows layout, NBDSSL and NBD (HotAdd not built), the Go runtime started at load and the DLL pinned, cross-built in a second pinned container; VDDK 9.1 for Windows the reference of the Windows tests, run on Windows lab hosts with nbdkit's VDDK plugin and the project's consumers; the Windows kits (amends D-0013, D-0015, D-0046 and, for the Windows kit, D-A006 point 2) | §6, §8, §9, §10, §11.1, §49, §81, §82, §122, §124, §125, §127, §129 |
 | D-A008 | 2026-11-28 | `WriteAsync` over NBDSSL and NBD returns after its checks, before anything is sent, and calls back from a library thread, as the reference does; a library thread sends the accepted writes in call order, and requests of several calls are in flight together, up to `OpenVDDK.nbd.write.inFlight` (default 16); reads, Flush and Close wait for every write accepted before them; Flush and Close return the host's refusal over the session error that follows it; HotAdd unchanged (amends D-A002) | §131 |
+| D-A009 | 2026-12-03 | Go programs that use the library through cgo: on Linux, when the start of the library's runtime replaces a SIGURG handler, the library installs one that calls the runtime's handler and then the replaced one; nothing more without an earlier handler; Windows unchanged | §11.2 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks | §35, §50, §98, §109, §122 |

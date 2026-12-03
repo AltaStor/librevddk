@@ -55,6 +55,10 @@ Cross-cutting packages:
     the `OVX_GUARD` macros in `shim.c`.
   - So a consumer can load the library, fork, and initialize it in the
     child (nbdkit). `make fork-test` checks exactly that.
+- **SIGURG (§11.2, D-A009).** When the runtime's start replaces a SIGURG
+  handler, as in a Go program, `go_start` installs `urg_chain`, which calls
+  the runtime's handler and then the replaced one. `make signal-test`
+  checks it with a C and a Go program.
 - **On Windows (D-A007).** The same `shim.c`, with Windows primitives:
   - the Go runtime starts at load, so `OVX_GUARD` is a plain call, and the
     DLL pins itself at load, as a Go runtime cannot be unloaded;

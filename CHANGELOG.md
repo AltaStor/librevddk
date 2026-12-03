@@ -6,6 +6,20 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+### Fixes
+
+- **Go programs no longer hang** (D-A009, OpenVDDK issue 5). On Linux the
+  library's Go runtime took over SIGURG at the first call into the library
+  and dropped the signals of a Go program's own runtime, so the program's
+  next garbage collection could wait forever for a busy goroutine. When the
+  runtime's start replaces a SIGURG handler, the library now calls both.
+  A C program's own SIGURG handler gets its signals back as well. Windows
+  was not affected, and a Go program that uses the DLL was tested there too.
+- `make signal-test`, part of `make check`, runs a C and a Go program that
+  failed with 26.11.29.
+
 ## v26.11.29
 
 The first release since 26.11.27: fixes of the write path's review

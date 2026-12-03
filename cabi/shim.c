@@ -26,7 +26,9 @@
 #include <windows.h>
 #else
 #define _GNU_SOURCE
+#include <errno.h>
 #include <pthread.h>
+#include <signal.h>
 #endif
 #include <stdlib.h>
 #include <string.h>
@@ -106,9 +108,55 @@ static void rt0_started_at_load(int argc, char **argv, char **envp)
 /* Rewritten by the post-link step; volatile so the call is never folded. */
 static ovx_rt0_fn volatile ovx_rt0 = rt0_started_at_load;
 
+/* ---- SIGURG shared with the program's own Go runtime (D-A009) ------------------
+ *
+ * A Go runtime sends SIGURG to its own threads to stop goroutines for the garbage collector and the scheduler.
+ * The library's runtime installs its own SIGURG handler when it starts and never forwards SIGURG to the handler
+ * it replaced.
+ * A Go program that calls the library through cgo has a runtime of its own, whose handler was in place before.
+ * Without the chain below that runtime's signals reach only the library's handler, which drops them,
+ * and the program's collector can wait forever for a goroutine that never stops.
+ *
+ * So when the start replaces a handler that was already there, the library installs one that calls both:
+ * the library's runtime first, then the handler it replaced.
+ * Each Go runtime ignores the signal on a thread it does not run and takes an unasked SIGURG on its own threads
+ * as harmless, so either side may see the signals of the other.
+ */
+static struct sigaction g_urg_go, g_urg_prev;
+
+static int is_handler(const struct sigaction *sa)
+{
+   return sa->sa_handler != SIG_DFL && sa->sa_handler != SIG_IGN;
+}
+
+static void urg_chain(int sig, siginfo_t *info, void *ctx)
+{
+   int saved = errno;
+
+   g_urg_go.sa_sigaction(sig, info, ctx);
+   if (g_urg_prev.sa_flags & SA_SIGINFO)
+      g_urg_prev.sa_sigaction(sig, info, ctx);
+   else
+      g_urg_prev.sa_handler(sig);
+   errno = saved;
+}
+
 static void go_start(void)
 {
+   struct sigaction before, after, chain;
+   int had = sigaction(SIGURG, NULL, &before) == 0 && is_handler(&before);
+
    ovx_rt0(g_argc, g_argv, g_envp);
+
+   /* The runtime installs its handlers before ovx_rt0 returns. */
+   if (!had || sigaction(SIGURG, NULL, &after) != 0 || !is_handler(&after) ||
+       after.sa_sigaction == before.sa_sigaction || !(after.sa_flags & SA_SIGINFO))
+      return;
+   g_urg_go = after;
+   g_urg_prev = before;
+   chain = after;
+   chain.sa_sigaction = urg_chain;
+   sigaction(SIGURG, &chain, NULL);
 }
 
 static inline void go_runtime(void)
