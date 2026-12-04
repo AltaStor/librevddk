@@ -6,7 +6,14 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## Unreleased
+## v26.12.03
+
+A fix for Go programs that use the library through cgo, which could hang
+on Linux (D-A009, OpenVDDK issue 5), and a correction of what the docs say
+about HotAdd workers without LVM. The exported interface (ABI), the
+headers, the configuration keys and every default are unchanged, so a
+configuration file of 26.11.29 keeps working. The Windows DLL behaves as
+in 26.11.29.
 
 ### Fixes
 
@@ -19,6 +26,17 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
   was not affected, and a Go program that uses the DLL was tested there too.
 - `make signal-test`, part of `make check`, runs a C and a Go program that
   failed with 26.11.29.
+
+### Documentation
+
+- A HotAdd worker without LVM passes the host check, as it always has; the
+  LVM devices file or filter is required only where LVM is installed. The
+  contract (§126.8, LibreVDDK document version 26.11.30), the README,
+  SECURITY.md, the kit's README and KNOWN-DIFFERENCES.md, the developer
+  guide and the compatibility matrix used to require it on every worker.
+- The contract's LibreVDDK document version 26.12.03 holds the SIGURG chain
+  (§11.2), and D-A009 records it. The developer guide's "Go programs",
+  KNOWN-DIFFERENCES.md, TESTING.md and ARCHITECTURE.md describe it.
 
 ## v26.11.29
 

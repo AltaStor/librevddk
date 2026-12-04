@@ -36,14 +36,14 @@ each behaviour was learned is recorded in [docs/CLEAN-ROOM.md](docs/CLEAN-ROOM.m
 
 ## Status
 
-**LibreVDDK 26.11.29** is the current version; **LibreVDDK 26.11.27** was the first version of
+**LibreVDDK 26.12.03** is the current version; **LibreVDDK 26.11.27** was the first version of
 the project. [CHANGELOG.md](CHANGELOG.md) lists LibreVDDK's changes since OpenVDDK 0.7.5.
 
 **LibreVDDK** is based on **OpenVDDK 0.7.5** (released 2026-11-22; release notes:
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md)) with LibreVDDK's writes over HotAdd,
 NBDSSL and NBD on top (D-A001 to D-A004) and a Windows build (D-A007).
 
-LibreVDDK's build version is the date of its source in the form YY.MM.DD, such as 26.11.29.
+LibreVDDK's build version is the date of its source in the form YY.MM.DD, such as 26.12.03.
 The [VERSION](VERSION) file holds it, and the build stamps it into the library and `openvddk-admin`:
 it is the `<version>` of the library's first log line, of the client identification sent to vCenter
 and ESXi, and of the kit archive names (CONTRACT.md §86).

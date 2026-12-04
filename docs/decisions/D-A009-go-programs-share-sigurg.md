@@ -2,7 +2,7 @@
 
 - Date: 2026-12-03
 - Contract: §11.2
-- Status: proposed (2026-12-03, contract 26.12.03).
+- Status: accepted (2026-12-04, contract 26.12.03; proposed 2026-12-03).
 - Origin: OpenVDDK issue 5, "Library fails to load from any Go program", reported against OpenVDDK 0.7.5 and
   reproduced with LibreVDDK 26.11.29.
 
