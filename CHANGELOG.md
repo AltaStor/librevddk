@@ -6,11 +6,15 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## Unreleased
+## v26.12.08
 
 LibreVDDK's own names in place of OpenVDDK's, at the request of OpenVDDK's
-maintainer (D-A010, LibreVDDK issue 4). The exported interface (ABI), the
-headers, the configuration keys and every default are unchanged.
+maintainer (D-A010, LibreVDDK issue 4): the administrative program, the
+pkg-config module, the Go module, the library's own log files and its NFC
+client name. The exported interface (ABI), the headers, the configuration
+keys and every default are unchanged, so a configuration file of 26.12.03
+keeps working; scripts that run `openvddk-admin` and build lines that name
+the pkg-config module `openvddk` need the new names.
 
 ### Changes
 

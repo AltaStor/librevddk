@@ -2,7 +2,7 @@
 
 - Date: 2026-12-08
 - Contract: §14, §86, §127.1, §127.2, §127.6, §129
-- Status: proposed (2026-12-08).
+- Status: accepted (2026-12-08, contract 26.12.08; proposed 2026-12-08).
 - Origin: LibreVDDK issue 4, "Please use LibreVDDK names for the Go module path and the admin program", opened by
   OpenVDDK's maintainer. Amends D-0022 (the own log file's name), D-0029 (the program's name), D-0041 (the
   `openvddk.pc` file) and D-A006 (the program in the runtime kit).
