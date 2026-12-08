@@ -15,7 +15,7 @@ import (
 	"github.com/vmware/govmomi/simulator"
 	"github.com/vmware/govmomi/vim25/types"
 
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // simParams starts a simulated vCenter or ESXi host over TLS and returns

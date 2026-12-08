@@ -9,11 +9,11 @@ import (
 	"errors"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/lifecycle"
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/vix"
-	"github.com/openvddk/openvddk/internal/vsphere"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/lifecycle"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vsphere"
 )
 
 func withSession(p Params, fn logx.Fn, f func(ctx context.Context, s *vsphere.Session) error) error {

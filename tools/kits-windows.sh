@@ -5,7 +5,7 @@
 # Assembles and checks the Windows kits (D-A007, CONTRACT.md §127, §129). The runtime kit holds bin\vixDiskLib.dll,
 # where VMware's package has it, the operations guide, the known differences, the licence files and the SBOM. The
 # developer kit adds the headers, the import library, the module definition file, the developer guide and the
-# examples. Neither has openvddk-admin, whose tasks are those of a Linux HotAdd worker. Called by
+# examples. Neither has librevddk-admin, whose tasks are those of a Linux HotAdd worker. Called by
 # `make runtime-windows` and `make devkit-windows` inside the Windows build container, after `make check-windows`
 # and `make repro-windows`.
 #

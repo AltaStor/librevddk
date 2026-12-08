@@ -10,9 +10,9 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // inflight counts a disk's asynchronous reads and writes whose callback has not returned.

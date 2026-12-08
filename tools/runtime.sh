@@ -38,7 +38,7 @@ trap 'rm -rf "$work"' EXIT
 stage=$work/$name
 rm -rf "$out/runtime"
 mkdir -p "$out/runtime" "$stage/lib" "$stage/bin"
-admin=$out/bin/openvddk-admin
+admin=$out/bin/librevddk-admin
 [ -x "$admin" ] || die "run make admin first"
 
 install -m 0755 "$lib_a" "$stage/lib/$soname"
@@ -48,7 +48,7 @@ ln -s libvixDiskLib.so.8 "$stage/lib/libvixDiskLib.so"
 # with this link the kit's own directory works as libdir (D-0055).
 ln -s lib "$stage/lib64"
 install -m 0644 runtime/README.md runtime/KNOWN-DIFFERENCES.md "$stage/"
-install -m 0755 "$admin" "$stage/bin/openvddk-admin"
+install -m 0755 "$admin" "$stage/bin/librevddk-admin"
 install -m 0644 docs/ADMIN.md "$stage/ADMIN.md"
 install -m 0644 LICENSE NOTICE THIRD-PARTY-NOTICES "$stage/"
 
@@ -69,12 +69,12 @@ epoch=$(git log -1 --format=%ct 2>/dev/null || echo 0)
 # The SBOM of the files shipped (CONTRACT.md §53, §84); it fails on a Go
 # module whose license has not been reviewed.
 SOURCE_DATE_EPOCH=$epoch "$out/bin/ovxtool" sbom -version "$version" -commit "$commit" \
-  "$stage/lib/$soname" "$stage/bin/openvddk-admin" > "$stage/SBOM.spdx.json" || die "SBOM failed"
+  "$stage/lib/$soname" "$stage/bin/librevddk-admin" > "$stage/SBOM.spdx.json" || die "SBOM failed"
 chmod 0644 "$stage/SBOM.spdx.json"
 
 # Gate 1: nothing outside the list of §127.1.
 expected=$(printf '%s\n' ADMIN.md BUILD.txt KNOWN-DIFFERENCES.md LICENSE NOTICE README.md SBOM.spdx.json \
-  THIRD-PARTY-NOTICES bin/openvddk-admin \
+  THIRD-PARTY-NOTICES bin/librevddk-admin \
   lib/libvixDiskLib.so lib/libvixDiskLib.so.8 "lib/$soname" lib64 | sort)
 actual=$(cd "$stage" && find . \( -type f -o -type l \) | sed 's|^\./||' | sort)
 [ "$expected" = "$actual" ] || { diff <(echo "$expected") <(echo "$actual") >&2 || true; die "unexpected kit contents"; }
@@ -102,7 +102,7 @@ if grep -rEIl "$forbidden" "$stage" >/dev/null; then
   grep -rEIn "$forbidden" "$stage" >&2
   die "private names in the kit's text files"
 fi
-for bin in "$stage/lib/$soname" "$stage/bin/openvddk-admin"; do
+for bin in "$stage/lib/$soname" "$stage/bin/librevddk-admin"; do
   if grep -aEc "$forbidden" "$bin" >/dev/null; then
     die "private names inside $(basename "$bin")"
   fi

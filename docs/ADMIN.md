@@ -1,6 +1,6 @@
-# openvddk-admin — recovery utility and diagnostic bundle
+# librevddk-admin — recovery utility and diagnostic bundle
 
-`openvddk-admin` runs on a HotAdd worker, as root, and works with the
+`librevddk-admin` runs on a HotAdd worker, as root, and works with the
 journal the LibreVDDK library keeps there, records written by OpenVDDK
 included. It has no cleanup algorithm of
 its own: `reconcile` and `cleanup` run the library's own recovery code,
@@ -15,7 +15,7 @@ the code behind the recovery the library runs at Open and in
 | `attachments` | yes | lists the worker VM's disks as vCenter sees them: its own disks, and source disks attached to it, each matched to a journal record and to the guest's block device (by disk ID or by position); a disk with no record is reported and never touched. An `independent_nonpersistent` disk is an attachment; a disk in another mode (an attachment opened for writing is `independent_persistent`) counts as one only when a journal record of this vCenter names it |
 | `reconcile` | yes | the dry run: for every record, what recovery would do now (`detach`, `finish`, `forget`, `leave`, `refuse`, or skipped because the owner is alive) and why; changes nothing |
 | `cleanup` | yes | recovers the orphans of this worker exactly as `VixDiskLib_Cleanup` does; exit status 3 when records remain |
-| `bundle` | optional | writes `openvddk-bundle-<time>.tar.gz` (mode 0600) with the system, device, library, journal, vCenter and log details listed below |
+| `bundle` | optional | writes `librevddk-bundle-<time>.tar.gz` (mode 0600) with the system, device, library, journal, vCenter and log details listed below |
 | `version` | no | the program's version |
 
 Options: `-config FILE` (the file the application passes to
@@ -61,7 +61,7 @@ touched.
 | `config.txt` | the journal directory; the configuration file's keys and values, secret-looking keys redacted |
 | `journal.txt` | the journal directory listing and every record |
 | `vsphere.txt` | with `-server`: vCenter's version, the worker VM, its host and ESXi version, the attachments and the dry-run plan |
-| `logs/` | the newest library log files (`<tmp>/openvddk-<user>/openvddk-<pid>.log`), the trace file, and the system journal's lines about the library and about SCSI devices, for `-since` |
+| `logs/` | the newest library log files (`<tmp>/librevddk-<user>/librevddk-<pid>.log`, and `openvddk-<user>/openvddk-<pid>.log` from LibreVDDK 26.12.03 and earlier), the trace file, and the system journal's lines about the library and about SCSI devices, for `-since` |
 
 Secrets: the password file is read only to sign in and is never copied;
 values of pairs whose name says password, token, cookie, secret, session

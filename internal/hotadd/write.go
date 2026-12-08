@@ -6,10 +6,10 @@ package hotadd
 import (
 	"fmt"
 
-	"github.com/openvddk/openvddk/internal/iogate"
-	"github.com/openvddk/openvddk/internal/linuxdev"
-	"github.com/openvddk/openvddk/internal/readahead"
-	"github.com/openvddk/openvddk/internal/steptime"
+	"github.com/AltaStor/librevddk/internal/iogate"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/readahead"
+	"github.com/AltaStor/librevddk/internal/steptime"
 )
 
 // Writes over HotAdd (D-A003): only the current disk of a powered-off VM without a snapshot, attached

@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package vsphere
@@ -24,7 +25,7 @@ import (
 	"github.com/vmware/govmomi/vim25/soap"
 	"github.com/vmware/govmomi/vim25/types"
 
-	"github.com/openvddk/openvddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/nfc"
 )
 
 // soapServer answers each call by its operation name with the body answer

@@ -14,9 +14,9 @@
 #                      (needs OPENVIX_REF_DIR; private, never in public CI)
 #   make repro         two clean builds must be byte-identical
 #   make fuzz          every fuzz target for FUZZTIME (default 60s) each
-#   make admin         build/bin/openvddk-admin (recovery utility, diagnostic bundle)
+#   make admin         build/bin/librevddk-admin (recovery utility, diagnostic bundle)
 #   make sbom          build/sbom.spdx.json: SPDX 2.3 SBOM of the library and
-#                      openvddk-admin (fails on a module without a reviewed license)
+#                      librevddk-admin (fails on a module without a reviewed license)
 #   make runtime
 #                      runtime kit: library, admin program, user guide (§127);
 #                      make evalkit is its old name
@@ -39,7 +39,7 @@
 
 SHELL       := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-MODULE      := github.com/openvddk/openvddk
+MODULE      := github.com/AltaStor/librevddk
 GENERATION  := abi/vddk-8.0.3
 SONAME      := libvixDiskLib.so.8.0.3
 OUT         ?= build
@@ -110,7 +110,7 @@ vet:
 	go vet ./...
 
 # The Go code of the Windows build (D-A007). Without the cross toolchain cgo is off, which leaves out cabi;
-# openvddk-admin is built for Linux only.
+# librevddk-admin is built for Linux only.
 vet-windows:
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...
 
@@ -133,11 +133,11 @@ fuzz:
 
 # The administrative program (CONTRACT.md §104, §105): static, so it runs on any
 # worker whatever its C library.
-admin: $(BINDIR)/openvddk-admin
+admin: $(BINDIR)/librevddk-admin
 
-$(BINDIR)/openvddk-admin: $(shell find cmd internal -name '*.go') go.mod $(OUT)/stamp.txt
+$(BINDIR)/librevddk-admin: $(shell find cmd internal -name '*.go') go.mod $(OUT)/stamp.txt
 	@mkdir -p $(BINDIR)
-	CGO_ENABLED=0 go build -ldflags "-buildid= -X $(MODULE)/internal/buildinfo.Version=$(VERSION) -X $(MODULE)/internal/buildinfo.Commit=$(COMMIT)" -o $@ ./cmd/openvddk-admin
+	CGO_ENABLED=0 go build -ldflags "-buildid= -X $(MODULE)/internal/buildinfo.Version=$(VERSION) -X $(MODULE)/internal/buildinfo.Commit=$(COMMIT)" -o $@ ./cmd/librevddk-admin
 	@sha256sum $@
 
 $(BINDIR)/ovxtool: $(shell find tools/ovxtool internal/vix -type f) go.mod
@@ -146,7 +146,7 @@ $(BINDIR)/ovxtool: $(shell find tools/ovxtool internal/vix -type f) go.mod
 
 sbom: lib admin $(BINDIR)/ovxtool
 	SOURCE_DATE_EPOCH=$$(git log -1 --format=%ct 2>/dev/null || echo 0) \
-	  $(BINDIR)/ovxtool sbom -version $(VERSION) -commit $(COMMIT) $(LIBDIR)/$(SONAME) $(BINDIR)/openvddk-admin > $(OUT)/sbom.spdx.json
+	  $(BINDIR)/ovxtool sbom -version $(VERSION) -commit $(COMMIT) $(LIBDIR)/$(SONAME) $(BINDIR)/librevddk-admin > $(OUT)/sbom.spdx.json
 	@echo "sbom: $(OUT)/sbom.spdx.json"
 
 $(BINDIR)/conformance: tests/abi/conformance.c include/openvix/vixdisklib_abi.h

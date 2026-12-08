@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/hotadd"
 )
 
 // HotAdd is not built for Windows (D-A007): the library reports it as unable to run on this machine.

@@ -25,7 +25,7 @@ import (
 	"github.com/vmware/govmomi/vim25/soap"
 	"github.com/vmware/govmomi/vim25/types"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/hotadd"
 )
 
 func hexColon(b []byte) string {

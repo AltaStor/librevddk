@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -13,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/vix"
-	"github.com/openvddk/openvddk/internal/vmdk"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vmdk"
 )
 
 // metadata is what VixDiskLib_GetMetadataKeys and VixDiskLib_ReadMetadata

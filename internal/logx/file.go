@@ -16,8 +16,8 @@ import (
 //
 //   - the configured file (OpenVDDK.trace.file) receives every message;
 //   - without one, a message no callback took (the consumer registered
-//     none for it) goes to <temporary directory>/openvddk-<user>/
-//     openvddk-<pid>.log, created at the first such message, as the
+//     none for it) goes to <temporary directory>/librevddk-<user>/
+//     librevddk-<pid>.log, created at the first such message, as the
 //     reference writes its own file when a consumer registers no callbacks.
 //
 // Each line is "<UTC time> <LOG|WARN|PANIC> <message>". A file that cannot
@@ -123,7 +123,7 @@ func (o *fileOut) write(l Level, msg string, taken bool) {
 	o.fallback.WriteString(line)
 }
 
-// openOwnFile creates <temporary directory>/openvddk-<user>/openvddk-<pid>.log.
+// openOwnFile creates <temporary directory>/librevddk-<user>/librevddk-<pid>.log.
 // The directory must be a real directory owned by this user and closed to
 // others, so another local user cannot redirect the file.
 func openOwnFile() (*os.File, error) {
@@ -131,9 +131,9 @@ func openOwnFile() (*os.File, error) {
 	if configuredOwnDir != "" {
 		base = configuredOwnDir
 	}
-	dir := filepath.Join(base, "openvddk-"+userName())
+	dir := filepath.Join(base, "librevddk-"+userName())
 	if err := privateDir(dir); err != nil {
 		return nil, err
 	}
-	return openLog(filepath.Join(dir, "openvddk-"+strconv.Itoa(os.Getpid())+".log"))
+	return openLog(filepath.Join(dir, "librevddk-"+strconv.Itoa(os.Getpid())+".log"))
 }

@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/iogate"
-	"github.com/openvddk/openvddk/internal/linuxdev"
-	"github.com/openvddk/openvddk/internal/readahead"
-	"github.com/openvddk/openvddk/internal/steptime"
+	"github.com/AltaStor/librevddk/internal/iogate"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/readahead"
+	"github.com/AltaStor/librevddk/internal/steptime"
 )
 
 // SourceDisk is the disk to read, as resolved in vSphere at the requested

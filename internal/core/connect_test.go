@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 func connectParams() Params {

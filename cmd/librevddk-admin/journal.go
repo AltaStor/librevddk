@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 // ownerStatus says whether each record's owning process still holds it,
@@ -177,7 +177,7 @@ func cmdJournal(o options, w io.Writer) error {
 	}
 	j, err := openJournal(jdir)
 	if os.IsNotExist(err) {
-		fmt.Fprintf(w, "Journal %s does not exist: this worker has never attached a disk with OpenVDDK.\n", jdir)
+		fmt.Fprintf(w, "Journal %s does not exist: this worker has never attached a disk with LibreVDDK.\n", jdir)
 		return nil
 	}
 	if err != nil {
@@ -198,7 +198,7 @@ func writeJournal(w io.Writer, j *hotadd.Journal, jdir, proc, bootID string) err
 		fmt.Fprintf(w, "\nUnreadable: %v\n", e)
 	}
 	if len(rs) == 0 && len(errs) == 0 {
-		fmt.Fprintln(w, "Nothing is attached by OpenVDDK on this worker, and nothing is left to recover.")
+		fmt.Fprintln(w, "Nothing is attached by LibreVDDK on this worker, and nothing is left to recover.")
 	}
 	return nil
 }
@@ -249,7 +249,7 @@ func writeAttachments(w io.Writer, p hotadd.ProxyInfo, j *hotadd.Journal, h hota
 	fmt.Fprintf(w, "\nSource disks attached to the worker: %d.\n", len(attached))
 	for _, d := range attached {
 		bus := busOf(p, d.ControllerKey)
-		who := "no journal record on this worker: attached by another program or library, or by a worker whose journal is elsewhere; OpenVDDK will not touch it"
+		who := "no journal record on this worker: attached by another program or library, or by a worker whose journal is elsewhere; LibreVDDK will not touch it"
 		for _, r := range records {
 			if r.ControllerKey == d.ControllerKey && r.Unit == d.Unit && r.SourcePath == d.Path {
 				who = fmt.Sprintf("journal record %s (state %s)", r.ID, r.State)
@@ -334,7 +334,7 @@ func writeAssessment(w io.Writer, as []hotadd.Assessment, errs []error) {
 		parts = append(parts, fmt.Sprintf("%s %d", k, n))
 	}
 	sort.Strings(parts)
-	fmt.Fprintf(w, "\nSummary: %s.\nNothing was changed. \"openvddk-admin cleanup\" with the same options carries this out.\n", strings.Join(parts, ", "))
+	fmt.Fprintf(w, "\nSummary: %s.\nNothing was changed. \"librevddk-admin cleanup\" with the same options carries this out.\n", strings.Join(parts, ", "))
 }
 
 // cmdCleanup runs the library's recovery for this worker. It reports

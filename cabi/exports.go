@@ -24,11 +24,11 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/openvddk/openvddk/internal/core"
-	"github.com/openvddk/openvddk/internal/lifecycle"
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/core"
+	"github.com/AltaStor/librevddk/internal/lifecycle"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 func main() {}

@@ -485,7 +485,7 @@ same bytes and allocated the same space (HOTADD-A004).
   the text for a line that belongs to no call. The per-disk statistics at
   `Close` and the summary at `Disconnect` use VMware's labels, so existing
   log searches keep working. A message that no callback takes goes to
-  `<temporary directory>/openvddk-<user>/openvddk-<pid>.log`.
+  `<temporary directory>/librevddk-<user>/librevddk-<pid>.log`.
 - **Identification to vCenter.** The library identifies itself as
   `LibreVDDK/<version> (VixDiskLib 8.0.3 compatible) <program>` in vCenter's
   session list.

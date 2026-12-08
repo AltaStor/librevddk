@@ -62,8 +62,8 @@ export PKG_CONFIG_PATH=KIT/lib/pkgconfig
 cc -std=gnu11 -o myprog myprog.c $(pkg-config --cflags --libs librevddk)
 ```
 
-The kit carries the same file as `openvddk.pc` as well, so build lines
-written for OpenVDDK's module name `openvddk` keep working.
+The module is `librevddk` only. A build line written for OpenVDDK's module `openvddk` names
+`librevddk` instead.
 
 At run time the program finds the library through its run path (the
 examples use `$ORIGIN/../lib`), `LD_LIBRARY_PATH`, or the system's library
@@ -203,7 +203,7 @@ library. The three callbacks receive the library's messages; any of them
 may be `NULL`. A message whose level has no callback goes to the next one
 (panic, then warn, then log), marked with its level; a message no callback
 takes is written to the library's own file,
-`<temporary directory>/openvddk-<user>/openvddk-<pid>.log`. `libDir` may be
+`<temporary directory>/librevddk-<user>/librevddk-<pid>.log`. `libDir` may be
 `NULL`. `configFile` names an optional configuration file; its keys are
 described in `OPERATIONS.md` ("Configuration").
 
@@ -331,7 +331,7 @@ from the worker VM; the snapshot can be removed after it returns.
 If a program is killed while a disk is attached over HotAdd, the disk stays
 attached to the worker. The next `VixDiskLib_Cleanup(p, &cleaned,
 &remaining)`, or the next HotAdd `Open` of the same library on that worker,
-detaches it; the `openvddk-admin` tool shows and clears what is left
+detaches it; the `librevddk-admin` tool shows and clears what is left
 (`ADMIN.md`).
 
 On a disk open for writing, `Close` first flushes what was written and

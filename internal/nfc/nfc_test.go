@@ -752,7 +752,7 @@ func TestSessionAllocation(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("host side: %v", err)
 	}
-	if f.gotPath != "[ds] vm/vm.vmdk" || f.gotName != "openvddk" {
+	if f.gotPath != "[ds] vm/vm.vmdk" || f.gotName != "librevddk" {
 		t.Fatalf("path %q name %q", f.gotPath, f.gotName)
 	}
 	if q := f.gotQuery; q[0] != 0x71b14d0 || q[2] != 65536 || q[3] != 1<<30 || q[4] != 100 {

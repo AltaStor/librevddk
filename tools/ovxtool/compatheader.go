@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -11,7 +12,7 @@ import (
 	"regexp"
 	"sort"
 
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // cmdCompatHeader renders include/vixDiskLib.h, the source-compatibility

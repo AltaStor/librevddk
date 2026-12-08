@@ -18,7 +18,7 @@ import (
 func sbomInfo(deps ...*debug.Module) *debug.BuildInfo {
 	return &debug.BuildInfo{
 		GoVersion: "go1.26.8",
-		Path:      "github.com/openvddk/openvddk/cabi",
+		Path:      "github.com/AltaStor/librevddk/cabi",
 		Deps:      deps,
 		Settings:  []debug.BuildSetting{{Key: "-buildmode", Value: "c-shared"}, {Key: "CGO_ENABLED", Value: "1"}, {Key: "GOOS", Value: "linux"}},
 	}
@@ -28,7 +28,7 @@ func TestSBOMDocument(t *testing.T) {
 	govmomi := &debug.Module{Path: "github.com/vmware/govmomi", Version: "v0.56.0", Sum: "h1:x"}
 	xsys := &debug.Module{Path: "golang.org/x/sys", Version: "v0.48.0", Sum: "h1:y"}
 	bins := []sbomBinary{
-		{Name: "openvddk-admin", SHA: "bb", Info: &debug.BuildInfo{GoVersion: "go1.26.8", Deps: []*debug.Module{govmomi}, Settings: []debug.BuildSetting{{Key: "CGO_ENABLED", Value: "0"}}}},
+		{Name: "librevddk-admin", SHA: "bb", Info: &debug.BuildInfo{GoVersion: "go1.26.8", Deps: []*debug.Module{govmomi}, Settings: []debug.BuildSetting{{Key: "CGO_ENABLED", Value: "0"}}}},
 		{Name: "libvixDiskLib.so.8.0.3", SHA: "aa", Info: sbomInfo(xsys, govmomi)},
 	}
 	var a, b bytes.Buffer

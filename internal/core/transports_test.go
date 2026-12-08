@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 func TestTransportListOrder(t *testing.T) {

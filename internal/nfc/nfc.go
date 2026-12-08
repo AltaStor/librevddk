@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 // Package nfc is the subset of the ESXi host's NFC service that the library
@@ -411,7 +412,7 @@ func (c *Conn) handshake(o Options) error {
 	}
 	name, opName := o.Client, o.Operation
 	if name == "" {
-		name = "openvddk"
+		name = "librevddk"
 	}
 	if opName == "" {
 		opName = "allocation"

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // notHereText is the reason a HotAdd that cannot run on this machine gives in the log.

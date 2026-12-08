@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // Writes over NBDSSL and NBD (D-A002, D-A008): one NFC session and no read-ahead. Write requests of several calls

@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -7,7 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // A ReadAsync that ends at once (zero length, outside the disk) calls its

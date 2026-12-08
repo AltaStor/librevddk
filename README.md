@@ -20,12 +20,14 @@ disk of a powered-off VM over HotAdd, NBDSSL and NBD, with no snapshot named. Wr
 default and are switched on explicitly (see "Switching writes on" below); so far they have been
 tested on vSphere 8.0.3 only.
 
-The library names itself LibreVDDK in its first log line and in the client identification it sends
-to vCenter and ESXi, and the kits are `librevddk-runtime-…` and `librevddk-devkit-…`, with
-the pkg-config module `librevddk` (`openvddk` still works). Log lines start with the function they
-belong to (`VixDiskLib_OpenEx: …`) or with their text. Elsewhere OpenVDDK's names remain, so
-existing setups keep working: the `OpenVDDK.` configuration keys, the `OPENVIX_` environment
-variables, the `openvddk-admin` program and the Go module path.
+The library names itself LibreVDDK in its first log line, in the client identification it sends
+to vCenter and ESXi and in its own log files (`librevddk-<user>/librevddk-<pid>.log`). The kits
+are `librevddk-runtime-…` and `librevddk-devkit-…`, with the pkg-config module `librevddk`; the
+administrative program is `librevddk-admin` and the Go module is `github.com/AltaStor/librevddk`
+(D-A010). Log lines start with the function they belong to (`VixDiskLib_OpenEx: …`) or with
+their text. OpenVDDK's names remain where existing setups depend on them: the `OpenVDDK.`
+configuration keys, the `OPENVIX_` environment variables and the HotAdd journal directory
+`/var/lib/openvix/hotadd`.
 
 It was written from public documentation, the facts any program needs to link against the library,
 and observation of what VMware's library visibly does when it runs. It contains no VMware code. How
@@ -44,7 +46,7 @@ the project. [CHANGELOG.md](CHANGELOG.md) lists LibreVDDK's changes since OpenVD
 NBDSSL and NBD on top (D-A001 to D-A004) and a Windows build (D-A007).
 
 LibreVDDK's build version is the date of its source in the form YY.MM.DD, such as 26.12.03.
-The [VERSION](VERSION) file holds it, and the build stamps it into the library and `openvddk-admin`:
+The [VERSION](VERSION) file holds it, and the build stamps it into the library and `librevddk-admin`:
 it is the `<version>` of the library's first log line, of the client identification sent to vCenter
 and ESXi, and of the kit archive names (CONTRACT.md §86).
 
@@ -74,7 +76,7 @@ fix open an issue before you start. Problem reports and questions are welcome as
 
 How to install and run the library is described in the user guide,
 [runtime/README.md](runtime/README.md); the developer guide is [devkit/GUIDE.md](devkit/GUIDE.md);
-the recovery and diagnostic program `openvddk-admin` is described in [docs/ADMIN.md](docs/ADMIN.md).
+the recovery and diagnostic program `librevddk-admin` is described in [docs/ADMIN.md](docs/ADMIN.md).
 For large disks over NBDSSL and NBD (several NFC sessions per disk, larger buffers, and how many
 disks a host serves at once), see [docs/TUNING.md](docs/TUNING.md).
 
@@ -204,7 +206,7 @@ OPENVIX_NETWORK=1 tools/container/run.sh env GOPROXY=https://proxy.golang.org go
 
 The library lands in `build/lib/`: `libvixDiskLib.so.8.0.3` plus the `.so.8` and `.so` links.
 `make runtime` and `make devkit` build the kits from a committed tree: the runtime kit holds what
-a program needs to run with the library (the library, `openvddk-admin` and the user guide);
+a program needs to run with the library (the library, `librevddk-admin` and the user guide);
 the developer kit adds the headers, examples, a pkg-config file and the developer guide.
 [TESTING.md](TESTING.md) lists every target.
 
@@ -221,7 +223,7 @@ tools/container/run.sh --win64 make runtime-windows devkit-windows   # the Windo
 The DLL lands in `build/windows/`. The Windows kits are
 `librevddk-runtime-<version>-<commit>-windows-x64.zip`, with `bin\vixDiskLib.dll` where VMware's
 package has it, and `librevddk-devkit-…-windows-x64.zip`, which adds the headers,
-`lib\vixDiskLib.lib`, `lib\vixDiskLib.def` and the examples. Neither holds `openvddk-admin`, whose
+`lib\vixDiskLib.lib`, `lib\vixDiskLib.def` and the examples. Neither holds `librevddk-admin`, whose
 tasks are those of a Linux HotAdd worker.
 
 Differential runs against VMware's library need VMware's VDDK package, which you obtain yourself; it
@@ -242,7 +244,7 @@ OPENVIX_REF_DIR=/path/to/vmware-vix-disklib-distrib \
   `transport`, `logx`, `buildinfo`; HotAdd in `hotadd` (transaction, journal, recovery), `vsphere`
   (session, inventory, proxy reconfigure, access control), `linuxdev` (SCSI discovery, verified
   device I/O, host safety), `vmdk` (descriptor parser); NBD and NBDSSL in `nfc`; `readahead`.
-- `cmd/openvddk-admin/`: recovery utility and diagnostic bundle.
+- `cmd/librevddk-admin/`: recovery utility and diagnostic bundle.
 - `abi/vddk-8.0.3/`: ABI manifest and ledger source, reference ELF facts, layout, recorded reference
   transcript, accepted differences.
 - `abi/vddk-8.0.3-win64/`: the Windows manifest for the PE gate and the Windows layout (D-A007).

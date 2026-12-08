@@ -16,11 +16,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/openvddk/openvddk/internal/buildinfo"
-	"github.com/openvddk/openvddk/internal/config"
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/buildinfo"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // Options are the InitEx arguments.

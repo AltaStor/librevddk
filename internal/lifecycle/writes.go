@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/openvddk/openvddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/config"
 )
 
 // Writes are off until a switch outside the program turns them on for a transport family (D-A001): its key in the

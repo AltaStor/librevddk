@@ -112,10 +112,10 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
   after the other, so with a host that stopped answering it can take one
   reply timeout per session (finding 1).
 - **Log files:** the library's own log file is created in
-  `openvddk-<user>` under `tmpDirectory` or the system's temporary
+  `librevddk-<user>` under `tmpDirectory` or the system's temporary
   directory, which must be a directory of this user closed to others; the
   file is opened without following a link, mode 0600.
-- **Diagnostic bundle:** `openvddk-admin bundle` takes only the library's
+- **Diagnostic bundle:** `librevddk-admin bundle` takes only the library's
   own log files (regular files with one name, not links, in a private
   directory of the file's owner).
 - **Handles:** never dereferenced; forged or stale values are rejected

@@ -6,6 +6,41 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+LibreVDDK's own names in place of OpenVDDK's, at the request of OpenVDDK's
+maintainer (D-A010, LibreVDDK issue 4). The exported interface (ABI), the
+headers, the configuration keys and every default are unchanged.
+
+### Changes
+
+- **The administrative program is `librevddk-admin`.** The kits no longer
+  carry `openvddk-admin`, so scripts that run it need the new name. Its
+  commands and options are unchanged. The diagnostic bundle is
+  `librevddk-bundle-<time>.tar.gz`.
+- **The pkg-config module is `librevddk` only.** The developer kit no
+  longer carries `openvddk.pc`; build lines that name `openvddk` need
+  `librevddk`.
+- **The Go module is `github.com/AltaStor/librevddk`**, no longer
+  OpenVDDK's `github.com/openvddk/openvddk`. Its packages are internal, so
+  no program outside the repository is affected.
+- The library's own log file is
+  `<temporary directory>/librevddk-<user>/librevddk-<pid>.log`. The
+  diagnostic bundle also takes the log files that earlier versions wrote
+  under `openvddk-<user>`.
+- The library sends `librevddk` as its client name in NFC's connection
+  data.
+- The `OpenVDDK.` configuration keys, the `OPENVIX_` environment variables
+  and the HotAdd journal directory stay, so existing configuration files,
+  environments and journals keep working.
+
+### Documentation
+
+- The contract's LibreVDDK document version 26.12.08 holds the names
+  (§14, §86, §127, §129), and D-A010 records them. The README, the kits'
+  READMEs, the developer guide, ADMIN.md, MESSAGES.md, SECURITY.md and
+  KNOWN-DIFFERENCES.md use the new names.
+
 ## v26.12.03
 
 A fix for Go programs that use the library through cgo, which could hang

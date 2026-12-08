@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openvddk/openvddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/config"
 )
 
 func env(vars map[string]string) func(string) string {

@@ -11,7 +11,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 // SystemHost is the LocalHost of the running proxy.

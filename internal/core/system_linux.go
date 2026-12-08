@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 // HotAdd is built for Linux.

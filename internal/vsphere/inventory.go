@@ -15,7 +15,7 @@ import (
 	"github.com/vmware/govmomi/vim25/mo"
 	"github.com/vmware/govmomi/vim25/types"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/hotadd"
 )
 
 // Errors returned by resolution.

@@ -19,8 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 func TestUsageAndExitCodes(t *testing.T) {
@@ -28,7 +29,7 @@ func TestUsageAndExitCodes(t *testing.T) {
 	if rc := run(nil, &out, &errb); rc != 2 || !strings.Contains(out.String(), "Commands:") {
 		t.Fatalf("no arguments: rc=%d out=%q", rc, out.String())
 	}
-	if rc := run([]string{"version"}, &out, &errb); rc != 0 || !strings.Contains(out.String(), "openvddk-admin ") {
+	if rc := run([]string{"version"}, &out, &errb); rc != 0 || !strings.Contains(out.String(), "librevddk-admin ") {
 		t.Fatalf("version: rc=%d", rc)
 	}
 	if rc := run([]string{"bogus"}, &out, &errb); rc != 2 {
@@ -100,7 +101,7 @@ func TestBundleArchive(t *testing.T) {
 		}
 		names = append(names, h.Name)
 	}
-	if strings.Join(names, " ") != "openvddk-bundle/summary.txt openvddk-bundle/logs/x.log" {
+	if strings.Join(names, " ") != "librevddk-bundle/summary.txt librevddk-bundle/logs/x.log" {
 		t.Fatalf("names %v", names)
 	}
 }
@@ -214,8 +215,8 @@ func TestWriteAttachments(t *testing.T) {
 // skipped (SECURITY-REVIEW-0.7.0, 5).
 func TestBundleSkipsPlantedLogs(t *testing.T) {
 	root := t.TempDir()
-	good := filepath.Join(root, "openvddk-a")
-	open := filepath.Join(root, "openvddk-b")
+	good := filepath.Join(root, "librevddk-a")
+	open := filepath.Join(root, "librevddk-b")
 	for _, d := range []string{good, open} {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -228,32 +229,57 @@ func TestBundleSkipsPlantedLogs(t *testing.T) {
 	if err := os.WriteFile(secret, []byte("not for the bundle\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(good, "openvddk-1.log"), []byte("library line\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(good, "librevddk-1.log"), []byte("library line\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(secret, filepath.Join(good, "openvddk-2.log")); err != nil {
+	if err := os.Symlink(secret, filepath.Join(good, "librevddk-2.log")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(open, "openvddk-3.log"), []byte("x\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(open, "librevddk-3.log"), []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(secret, filepath.Join(good, "openvddk-4.log")); err != nil {
+	if err := os.Link(secret, filepath.Join(good, "librevddk-4.log")); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]bool{
-		filepath.Join(good, "openvddk-1.log"): true,
-		filepath.Join(good, "openvddk-2.log"): false,
-		filepath.Join(open, "openvddk-3.log"): false,
-		filepath.Join(good, "openvddk-4.log"): false,
+		filepath.Join(good, "librevddk-1.log"): true,
+		filepath.Join(good, "librevddk-2.log"): false,
+		filepath.Join(open, "librevddk-3.log"): false,
+		filepath.Join(good, "librevddk-4.log"): false,
 	} {
 		if got := notLibraryLog(name) == ""; got != want {
 			t.Errorf("%s: accepted %v, want %v (%s)", name, got, want, notLibraryLog(name))
 		}
 	}
 	var w bytes.Buffer
-	tailFile(&w, filepath.Join(good, "openvddk-2.log"), 10, true)
+	tailFile(&w, filepath.Join(good, "librevddk-2.log"), 10, true)
 	if strings.Contains(w.String(), "not for the bundle") {
 		t.Fatal("a link was followed")
+	}
+}
+
+// The bundle takes the library's logs under LibreVDDK's names and under OpenVDDK's, which 26.12.03 and earlier used.
+func TestBundleTakesLogsUnderBothNames(t *testing.T) {
+	root := t.TempDir()
+	logs := map[string]string{"librevddk-u/librevddk-1.log": "new name\n", "openvddk-u/openvddk-2.log": "old name\n"}
+	for name, text := range logs {
+		dir := filepath.Join(root, "tmp", filepath.Dir(name))
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "tmp", name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := env{root: root, now: time.Now(), run: func(context.Context, string, ...string) ([]byte, error) {
+		return nil, os.ErrNotExist
+	}}
+	b := newBundle()
+	collectLogs(context.Background(), e, config.Empty(), time.Hour, 10, b)
+	for file, want := range map[string]string{"logs/library-librevddk-1.log": "new name", "logs/library-openvddk-2.log": "old name"} {
+		if got, ok := b.files[file]; !ok || !strings.Contains(got.String(), want) {
+			t.Errorf("%s: %v %q", file, ok, got)
+		}
 	}
 }
 

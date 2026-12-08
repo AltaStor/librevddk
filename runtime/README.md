@@ -20,7 +20,7 @@ the library are in the developer kit, `librevddk-devkit-…`.
 |---|---|
 | `lib/libvixDiskLib.so.8.0.3` | the library, with the `libvixDiskLib.so.8` and `libvixDiskLib.so` links |
 | `lib64` | a link to `lib`, so the kit's directory works as nbdkit's `libdir` |
-| `bin/openvddk-admin` | the administrative program: shows the library's journal and the disks attached to the worker, recovers leftovers, writes a diagnostic bundle (see `ADMIN.md`) |
+| `bin/librevddk-admin` | the administrative program: shows the library's journal and the disks attached to the worker, recovers leftovers, writes a diagnostic bundle (see `ADMIN.md`) |
 | `ADMIN.md` | its manual |
 | `KNOWN-DIFFERENCES.md` | where the library behaves differently from VMware's, and why |
 | `LICENSE` | the Apache License 2.0, under which the kit is provided |
@@ -219,7 +219,7 @@ The library announces itself in its first log line:
 
 The Windows runtime kit, `librevddk-runtime-<version>-<commit>-windows-x64.zip`, holds the library as
 `bin\vixDiskLib.dll`, where VMware's package has it, with this guide, `KNOWN-DIFFERENCES.md`, the licence
-files, `BUILD.txt`, `SBOM.spdx.json` and `SHA256SUMS` (D-A007). There is no `openvddk-admin`: its tasks
+files, `BUILD.txt`, `SBOM.spdx.json` and `SHA256SUMS` (D-A007). There is no `librevddk-admin`: its tasks
 are those of a Linux HotAdd worker. In PowerShell, `Get-FileHash bin\vixDiskLib.dll` gives the SHA-256 to
 compare with `SHA256SUMS`.
 
@@ -244,7 +244,7 @@ compare with `SHA256SUMS`.
   what they mean on Linux; the HotAdd keys have no effect. Paths are UTF-8, as for VMware's library: a path in
   the ANSI code page works when it is ASCII.
 - **Log messages.** As on Linux. A message no callback takes goes to
-  `%TEMP%\openvddk-<user>\openvddk-<pid>.log`. The library creates that folder with access for the user,
+  `%TEMP%\librevddk-<user>\librevddk-<pid>.log`. The library creates that folder with access for the user,
   SYSTEM and the Administrators only, and uses an existing one only if it is owned by the user and admits no
   one else.
 - **Threads and loading.** The Go runtime inside the DLL starts when the DLL is loaded, and the DLL then stays
@@ -522,7 +522,7 @@ down.
 - Messages go to the callbacks the application passes to `InitEx`. A
   warning without a warn callback goes to the log callback, marked
   `WARNING: `. A message no callback takes goes to the library's own file,
-  `<temporary directory>/openvddk-<user>/openvddk-<pid>.log`.
+  `<temporary directory>/librevddk-<user>/librevddk-<pid>.log`.
 - Some warnings end with a reference in parentheses, such as
   `(HOTADD-0032)`. It names the project's test record behind the warning;
   please quote it when you report a problem.
@@ -537,15 +537,15 @@ killing the process at each of 13 steps of attaching and detaching.
 If the worker itself was lost, run `VixDiskLib_Cleanup` from a new
 process on the same worker once it is back.
 
-`bin/openvddk-admin` does the same from the command line, as root on the
+`bin/librevddk-admin` does the same from the command line, as root on the
 worker, with the library's own recovery code:
 
 ```text
-openvddk-admin journal                      what the library has journaled, and whether its owner still runs
-openvddk-admin attachments -server ... -user ... -password-file FILE
-                                            the disks attached to this worker, matched to the journal
-openvddk-admin reconcile   (same options)   what recovery would do; changes nothing
-openvddk-admin cleanup     (same options)   recover, as VixDiskLib_Cleanup does
+librevddk-admin journal                      what the library has journaled, and whether its owner still runs
+librevddk-admin attachments -server ... -user ... -password-file FILE
+                                             the disks attached to this worker, matched to the journal
+librevddk-admin reconcile   (same options)   what recovery would do; changes nothing
+librevddk-admin cleanup     (same options)   recover, as VixDiskLib_Cleanup does
 ```
 
 A disk attached by another program (for example VMware's library) has no
@@ -555,7 +555,7 @@ A disk that was open for writing is detached the same way, and no file of
 it is deleted; the log warns that its content is undefined until the copy
 is run again. A writer stuck in disk I/O (for example on a datastore that
 filled) still owns its record, so recovery leaves it alone;
-`openvddk-admin journal` says so, and detaching the disk from the worker
+`librevddk-admin journal` says so, and detaching the disk from the worker
 in vCenter, or powering the worker off, frees it.
 
 ## Reporting a problem
@@ -569,7 +569,7 @@ right after the problem (it holds no password, cookie or key; please look
 at it before you send it):
 
 ```text
-openvddk-admin bundle -config <the file your application passes to InitEx> \
+librevddk-admin bundle -config <the file your application passes to InitEx> \
   -server <vCenter> -user <user> -password-file <file>
 ```
 

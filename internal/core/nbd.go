@@ -13,15 +13,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/config"
-	"github.com/openvddk/openvddk/internal/lifecycle"
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/readahead"
-	"github.com/openvddk/openvddk/internal/steptime"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
-	"github.com/openvddk/openvddk/internal/vsphere"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/lifecycle"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/readahead"
+	"github.com/AltaStor/librevddk/internal/steptime"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vsphere"
 )
 
 // nbdDisk is a disk read over NBD or NBDSSL (D-0037, NET-0003): one NFC

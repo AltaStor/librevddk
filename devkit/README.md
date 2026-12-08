@@ -21,11 +21,10 @@ written against this interface also runs with VMware's VDDK 8.0.3.
 | `lib/libvixDiskLib.so.8.0.3` | The library, with the links `libvixDiskLib.so.8` and `libvixDiskLib.so` |
 | `lib64` | A link to `lib`, so the kit's directory works as nbdkit's `libdir`, as the runtime kit's does |
 | `lib/pkgconfig/librevddk.pc` | pkg-config file: `pkg-config --cflags --libs librevddk` |
-| `lib/pkgconfig/openvddk.pc` | the same file under OpenVDDK's module name, for build lines written for OpenVDDK |
 | `examples/` | Four example programs and their Makefile |
 | `OPERATIONS.md` | Running the library: requirements of each transport, vCenter privileges, configuration, log messages, recovery after a crash. It is the runtime kit's README; everything in it applies here |
 | `KNOWN-DIFFERENCES.md` | Every case found where LibreVDDK answers differently from VMware's library, and why |
-| `ADMIN.md`, `bin/openvddk-admin` | The command-line tool that shows and clears what a crashed program left on a worker |
+| `ADMIN.md`, `bin/librevddk-admin` | The command-line tool that shows and clears what a crashed program left on a worker |
 | `LICENSE` | The Apache License 2.0, under which this kit is provided |
 | `NOTICE` | The copyright and trademark notices |
 | `THIRD-PARTY-NOTICES` | The licences of the third-party modules compiled into the library and the administrative program |
@@ -34,7 +33,7 @@ written against this interface also runs with VMware's VDDK 8.0.3.
 
 The Windows developer kit, `librevddk-devkit-…-windows-x64.zip`, has the DLL as `bin\vixDiskLib.dll`, the same
 headers, `lib\vixDiskLib.lib` and `lib\vixDiskLib.def`, the examples (`make WINDOWS=1` with mingw-w64), the
-guides and the licence files; it has no `lib64` link, no pkg-config files and no `openvddk-admin` ("Windows" in
+guides and the licence files; it has no `lib64` link, no pkg-config files and no `librevddk-admin` ("Windows" in
 `GUIDE.md`, section 1).
 
 ## Five minutes to a first read

@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 const (

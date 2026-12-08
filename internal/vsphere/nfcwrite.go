@@ -12,7 +12,7 @@ import (
 	"github.com/vmware/govmomi/vim25/soap"
 	"github.com/vmware/govmomi/vim25/types"
 
-	"github.com/openvddk/openvddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/nfc"
 )
 
 // NfcRandomAccessOpenDisk is the ticket VMware's library asks for when it opens a disk for writing over NBD or

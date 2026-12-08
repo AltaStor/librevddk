@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 func captureLog(t *testing.T) *[]string {

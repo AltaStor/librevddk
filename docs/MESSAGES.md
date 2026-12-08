@@ -21,7 +21,7 @@ file listed here.
   callback; without one, to the log callback with `WARNING: ` at the start
   of the text (D-0022). The library never emits PANIC today.
 - **Without callbacks** (D-0022): between Init and Exit, a line no
-  callback takes goes to `<tmp>/openvddk-<user>/openvddk-<pid>.log`;
+  callback takes goes to `<tmp>/librevddk-<user>/librevddk-<pid>.log`;
   `OpenVDDK.trace.file` sends a copy of every line to a chosen file.
 - **Class.** Every line below is external: it is delivered to the
   consumer. The library keeps no internal log; its only internal records
@@ -85,10 +85,10 @@ file listed here.
 | internal/hotadd/hotadd.go:433 | LOG | `HotAdd: %s has no disk ID settings and OpenVDDK.hotadd.configureProxy is false; …` | proxy without disk IDs, changes forbidden |
 | internal/hotadd/hotadd.go:436 | WARN | `HotAdd: cannot set disk.EnableUUID and disk.AllowDupUUID on %s (%v); …` | switching the settings on failed (G12 fixed in 0.6.9: warn level) |
 | internal/hotadd/hotadd.go:439 | LOG | `HotAdd: set disk.EnableUUID and disk.AllowDupUUID to TRUE on %s, as the reference does; …` | the settings were switched on |
-| internal/vsphere/hostconn.go:87 | WARN | `HotAdd: %s: the worker's host is not connected to vCenter; trying again in %s` | vCenter refused the attach (or, under Close, the detach) because the worker's host is not connected; tried again every 2–5 s (0.6.25, HOTADD-0048) |
-| internal/vsphere/hostconn.go:94 | LOG | `HotAdd: %s: an earlier try took effect` | before a new try the worker already shows the disk attached (or, under Close, gone) |
-| internal/vsphere/hostconn.go:79 | LOG | `HotAdd: %s: done after the worker's host was connected again (%d tries)` | the attach (or detach) succeeded after tries |
-| internal/vsphere/hostconn.go:84 | WARN | `HotAdd: %s: the worker's host is still not connected to vCenter after %s; giving up` | the host stayed away for 60 s (attach; Open then fails with 13) or 90 s (detach; Close fails, the journal is kept) |
+| internal/vsphere/hostconn.go:88 | WARN | `HotAdd: %s: the worker's host is not connected to vCenter; trying again in %s` | vCenter refused the attach (or, under Close, the detach) because the worker's host is not connected; tried again every 2–5 s (0.6.25, HOTADD-0048) |
+| internal/vsphere/hostconn.go:95 | LOG | `HotAdd: %s: an earlier try took effect` | before a new try the worker already shows the disk attached (or, under Close, gone) |
+| internal/vsphere/hostconn.go:80 | LOG | `HotAdd: %s: done after the worker's host was connected again (%d tries)` | the attach (or detach) succeeded after tries |
+| internal/vsphere/hostconn.go:85 | WARN | `HotAdd: %s: the worker's host is still not connected to vCenter after %s; giving up` | the host stayed away for 60 s (attach; Open then fails with 13) or 90 s (detach; Close fails, the journal is kept) |
 | internal/hotadd/hotadd.go:512 | LOG | `HotAdd: attached %s to %s at scsi%d:%d in %s` | attach task finished |
 | internal/hotadd/hotadd.go:756 | LOG | `HotAdd: redo log location not reported (%s=%q, err=%v)` | ESXi did not report the redo log (also under Close) |
 | internal/hotadd/hotadd.go:761 | LOG | `HotAdd: redo log %s is outside the proxy directory; left to ESXi` | unexpected redo log place (also under Close) |
@@ -150,12 +150,12 @@ file listed here.
 | internal/core/core.go:1118 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use (the ESXi host's map over NFC)` | every QueryAllocatedBlocks with a non-empty range, answered by the host over NFC as the reference (D-0036, NET-0002) |
 | internal/core/core.go:1128 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use` | every QueryAllocatedBlocks with a non-empty range, answered from vCenter's allocation map when NFC is not available (D-0035, D-0036) |
 | internal/core/core.go:1132 | LOG | `%s: sectors %d+%d chunk %d: 1 block of %d sectors (%s reports the range as allocated)` (HotAdd, NBDSSL or NBD) | every QueryAllocatedBlocks with a non-empty range when there is no allocation map |
-| internal/core/allocation.go:102 | LOG | `%s: the ESXi host's allocation map is not available over NFC (%v); using vCenter's map` | the first QueryAllocatedBlocks on a handle whose NFC query fails (port 902 not reachable, ticket refused for a missing privilege, which the message names, protocol error); the handle then uses vCenter's map (D-0036) |
-| internal/core/allocation.go:146 | LOG | `%s: allocation map from vCenter: %d area(s), %d of %d sectors in use` | the first QueryAllocatedBlocks on a handle, when vCenter answers (D-0035) |
-| internal/core/allocation.go:124 | LOG | `%s: vCenter's allocation map is not available (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when vCenter refuses its map for a missing privilege (Allow read-only disk access); the message names it |
-| internal/core/allocation.go:128 | LOG | `%s: vCenter has no allocation map for this disk (it needs changed block tracking): %v; every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when vCenter refuses (no changed block tracking on the disk) |
-| internal/core/allocation.go:119 | LOG | `%s: no allocation map (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when no vCenter session can be had |
-| internal/core/allocation.go:113 | LOG | `%s: the path names a file below the snapshot point; the snapshot point's allocation map covers it` | the first QueryAllocatedBlocks on a handle opened by a chain file below the snapshot point (A10) |
+| internal/core/allocation.go:103 | LOG | `%s: the ESXi host's allocation map is not available over NFC (%v); using vCenter's map` | the first QueryAllocatedBlocks on a handle whose NFC query fails (port 902 not reachable, ticket refused for a missing privilege, which the message names, protocol error); the handle then uses vCenter's map (D-0036) |
+| internal/core/allocation.go:147 | LOG | `%s: allocation map from vCenter: %d area(s), %d of %d sectors in use` | the first QueryAllocatedBlocks on a handle, when vCenter answers (D-0035) |
+| internal/core/allocation.go:125 | LOG | `%s: vCenter's allocation map is not available (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when vCenter refuses its map for a missing privilege (Allow read-only disk access); the message names it |
+| internal/core/allocation.go:129 | LOG | `%s: vCenter has no allocation map for this disk (it needs changed block tracking): %v; every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when vCenter refuses (no changed block tracking on the disk) |
+| internal/core/allocation.go:120 | LOG | `%s: no allocation map (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when no vCenter session can be had |
+| internal/core/allocation.go:114 | LOG | `%s: the path names a file below the snapshot point; the snapshot point's allocation map covers it` | the first QueryAllocatedBlocks on a handle opened by a chain file below the snapshot point (A10) |
 
 ### `VixDiskLib_Close` (Close and the detach)
 
@@ -169,7 +169,7 @@ file listed here.
 | internal/hotadd/hotadd.go:653 | WARN | `HotAdd: %s is no longer the attached disk (it was %s, %d sectors); not released in the guest` | at Close the device name belongs to another device (the disk went away during the session and the name was reused); that device is left alone (SECURITY-REVIEW-0.7.0) |
 | internal/hotadd/hotadd.go:698 | LOG | `HotAdd: detached %s from %s in %s` | detach task finished; the retry lines listed under Open (`internal/vsphere/hostconn.go`) also appear here for the detach |
 | internal/hotadd/hotadd.go:632 | LOG | `HotAdd: close timing for %s: stop-reads=… … total=…` | every Close of a HotAdd disk |
-| internal/core/metadata.go:112 | WARN | `%s: metadata not available: %v` | the descriptors or the first sector could not be read on the first metadata call (D-0034); the call fails with 1 |
+| internal/core/metadata.go:113 | WARN | `%s: metadata not available: %v` | the descriptors or the first sector could not be read on the first metadata call (D-0034); the call fails with 1 |
 | internal/vsphere/proxy.go:352 | LOG | `HotAdd: %s: %.3f s from the call to its completion; in vCenter %.3f s queued and %.3f s running (task %s); %.3f s outside the task` | after every attach or detach reconfigure of the worker (P5, HOTADD-0034); no function name |
 | internal/vsphere/proxy.go:355 | LOG | `HotAdd: %s: %.3f s from the call to its completion; vCenter reported no start and end time (task %s)` | the same, when the task's information lacks its times |
 | internal/core/core.go:896 | WARN | `%s: detach failed, the vCenter session is no longer valid; signing in again to finish it` | the session was removed while the disk was open (A4) |
@@ -217,6 +217,6 @@ reference's published list since 0.6.9). Consumers show these texts.
 | disk ID settings, redo log cleanup | `ReconfigVM_Task` and `DeleteDatastoreFile_Task`, only when needed |
 | PrepareForAccess, EndAccess | vCenter's log only (`AuthorizationManager.disableMethods` / `enableMethods`); on a connection to an ESXi host only the sign-in and sign-out (D-0052) |
 | guest device handling | the proxy's kernel and LVM journal |
-| no callbacks registered | `<tmp>/openvddk-<user>/openvddk-<pid>.log` (D-0022) |
+| no callbacks registered | `<tmp>/librevddk-<user>/librevddk-<pid>.log` (D-0022) |
 
 LOG-0001 Part 1c lists these with the code locations of 0.6.7.

@@ -27,10 +27,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/buildinfo"
-	"github.com/openvddk/openvddk/internal/config"
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/buildinfo"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
 )
 
 // referenceSHA256 identifies VMware's libvixDiskLib.so.8.0.3 of VDDK 8.0.3
@@ -100,7 +100,7 @@ func (b *bundle) writeTarGz(w io.Writer, mtime time.Time) error {
 	tw := tar.NewWriter(gz)
 	for _, name := range b.names {
 		data := b.files[name].Bytes()
-		if err := tw.WriteHeader(&tar.Header{Name: "openvddk-bundle/" + name, Mode: 0o600, Size: int64(len(data)), ModTime: mtime, Typeflag: tar.TypeReg}); err != nil {
+		if err := tw.WriteHeader(&tar.Header{Name: "librevddk-bundle/" + name, Mode: 0o600, Size: int64(len(data)), ModTime: mtime, Typeflag: tar.TypeReg}); err != nil {
 			return err
 		}
 		if _, err := tw.Write(data); err != nil {
@@ -140,7 +140,7 @@ func cmdBundle(ctx context.Context, o options, stdout, stderr io.Writer) error {
 	}
 
 	sum := b.file("summary.txt")
-	fmt.Fprintf(sum, "OpenVDDK diagnostic bundle, collected %s by openvddk-admin %s (%s).\n",
+	fmt.Fprintf(sum, "LibreVDDK diagnostic bundle, collected %s by librevddk-admin %s (%s).\n",
 		e.now.UTC().Format("2006-01-02 15:04:05 UTC"), buildinfo.Version, buildinfo.Commit)
 	fmt.Fprintf(sum, "Compatibility: %s.\n", buildinfo.Compatibility)
 	fmt.Fprintln(sum, "Passwords, session cookies and keys are not collected; values that look like secrets are replaced by <redacted>.")
@@ -180,7 +180,7 @@ func cmdBundle(ctx context.Context, o options, stdout, stderr io.Writer) error {
 
 	out := o.out
 	if out == "" {
-		out = "openvddk-bundle-" + e.now.UTC().Format("20060102-150405") + ".tar.gz"
+		out = "librevddk-bundle-" + e.now.UTC().Format("20060102-150405") + ".tar.gz"
 	}
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -475,8 +475,12 @@ func collectLogs(ctx context.Context, e env, cfg *config.Config, since time.Dura
 	cutoff := e.now.Add(-since)
 	var files []string
 	for _, dir := range []string{"/tmp", "/var/tmp", os.TempDir()} {
-		m, _ := filepath.Glob(filepath.Join(e.path(dir), "openvddk-*", "openvddk-*.log"))
-		files = append(files, m...)
+		// The library writes librevddk-<user>/librevddk-<pid>.log.
+		// LibreVDDK 26.12.03 and earlier wrote openvddk-<user>/openvddk-<pid>.log, which may be the logs of the problem.
+		for _, name := range []string{"librevddk", "openvddk"} {
+			m, _ := filepath.Glob(filepath.Join(e.path(dir), name+"-*", name+"-*.log"))
+			files = append(files, m...)
+		}
 	}
 	sort.Strings(files)
 	files = dedupe(files)
@@ -499,7 +503,7 @@ func collectLogs(ctx context.Context, e env, cfg *config.Config, since time.Dura
 		}
 	}
 	sinceArg := "--since=-" + strconv.Itoa(int(since.Seconds())) + "s"
-	if out, err := e.run(ctx, "journalctl", "--no-pager", "-o", "short-iso", sinceArg, "-n", strconv.Itoa(lines), "-g", "OpenVDDK|VixDiskLib|vddk"); err == nil {
+	if out, err := e.run(ctx, "journalctl", "--no-pager", "-o", "short-iso", sinceArg, "-n", strconv.Itoa(lines), "-g", "LibreVDDK|OpenVDDK|VixDiskLib|vddk"); err == nil {
 		b.file("logs/system-journal-library.txt").Write(out)
 	}
 	if out, err := e.run(ctx, "journalctl", "--no-pager", "-o", "short-iso", "-k", sinceArg, "-n", strconv.Itoa(lines), "-g", "scsi|sd[a-z]+|pvscsi|I/O error|blk_update"); err == nil {

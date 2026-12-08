@@ -4,7 +4,7 @@
 
 //go:build linux
 
-// Command openvddk-admin inspects and repairs the HotAdd state OpenVDDK
+// Command librevddk-admin inspects and repairs the HotAdd state LibreVDDK
 // keeps on a worker (CONTRACT.md §104, §105, §128.4). It lists the HotAdd
 // journal and the disks attached to the worker VM, reports what recovery
 // would do, runs that recovery with the library's own code, and writes a
@@ -27,17 +27,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/buildinfo"
-	"github.com/openvddk/openvddk/internal/config"
-	"github.com/openvddk/openvddk/internal/hotadd"
-	"github.com/openvddk/openvddk/internal/linuxdev"
-	"github.com/openvddk/openvddk/internal/logx"
-	"github.com/openvddk/openvddk/internal/vsphere"
+	"github.com/AltaStor/librevddk/internal/buildinfo"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/hotadd"
+	"github.com/AltaStor/librevddk/internal/linuxdev"
+	"github.com/AltaStor/librevddk/internal/logx"
+	"github.com/AltaStor/librevddk/internal/vsphere"
 )
 
-const usage = `openvddk-admin: inspect and repair OpenVDDK's HotAdd state on this worker
+const usage = `librevddk-admin: inspect and repair LibreVDDK's HotAdd state on this worker
 
-Usage: openvddk-admin <command> [options]
+Usage: librevddk-admin <command> [options]
 
 Commands:
   version       print this program's version
@@ -57,7 +57,7 @@ Options (every command that needs them):
   -thumbprint HEX      SHA-1 or SHA-256 thumbprint of the vCenter certificate (optional)
 
 bundle only:
-  -out FILE            the archive to write (default openvddk-bundle-<time>.tar.gz)
+  -out FILE            the archive to write (default librevddk-bundle-<time>.tar.gz)
   -lib PATH            a library file to describe (repeatable; default: the usual install paths)
   -since DURATION      how far back to collect logs (default 24h)
   -log-lines N         lines kept from the end of each log (default 2000)
@@ -121,11 +121,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if o.logLines < 1 || o.since <= 0 {
-		fmt.Fprintln(stderr, "openvddk-admin: -log-lines and -since must be positive")
+		fmt.Fprintln(stderr, "librevddk-admin: -log-lines and -since must be positive")
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "openvddk-admin %s: unexpected argument %q\n", cmd, fs.Arg(0))
+		fmt.Fprintf(stderr, "librevddk-admin %s: unexpected argument %q\n", cmd, fs.Arg(0))
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -134,7 +134,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var err error
 	switch cmd {
 	case "version":
-		fmt.Fprintf(stdout, "openvddk-admin %s (%s); %s\n", buildinfo.Version, buildinfo.Commit, buildinfo.Compatibility)
+		fmt.Fprintf(stdout, "librevddk-admin %s (%s); %s\n", buildinfo.Version, buildinfo.Commit, buildinfo.Compatibility)
 		return 0
 	case "journal":
 		err = cmdJournal(o, stdout)
@@ -155,11 +155,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "bundle":
 		err = cmdBundle(ctx, o, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "openvddk-admin: unknown command %q\n\n%s", cmd, usage)
+		fmt.Fprintf(stderr, "librevddk-admin: unknown command %q\n\n%s", cmd, usage)
 		return 2
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "openvddk-admin %s: %v\n", cmd, err)
+		fmt.Fprintf(stderr, "librevddk-admin %s: %v\n", cmd, err)
 		return 1
 	}
 	return 0

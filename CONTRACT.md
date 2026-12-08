@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.03  
+**LibreVDDK Document version:** 26.12.08  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -247,6 +247,13 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   library's Go runtime replaces a SIGURG handler of the process, the library
   calls both, so a Go program that uses the library through cgo keeps its
   own runtime's signals; `make signal-test` (§11.2).
+- LibreVDDK 26.12.08 — LibreVDDK's names, at the OpenVDDK maintainer's
+  request (D-A010): the Go module `github.com/AltaStor/librevddk`, the
+  administrative program `librevddk-admin` and its bundle, the pkg-config
+  module `librevddk` alone, the NFC client name `librevddk` and the own log
+  file `librevddk-<user>/librevddk-<pid>.log`; the configuration keys, the
+  environment variables and the journal directory stay (§14, §86, §127,
+  §129).
 
 ---
 
@@ -847,8 +854,8 @@ Delivery (D-0022). A message whose level has no registered callback SHALL
 be delivered on the next callback (panic, then warn, then log), marked with
 its level at the start of the library's own text. Between Init and Exit, a
 message that no callback takes SHALL be written to the library's own file,
-`<temporary directory>/openvddk-<user>/openvddk-<pid>.log`, in a private
-directory of the process's user, with UTC time and level on each line;
+`<temporary directory>/librevddk-<user>/librevddk-<pid>.log` (D-A010), in a
+private directory of the process's user, with UTC time and level on each line;
 `OpenVDDK.trace.file` SHALL name a file that receives every message. Until
 the structured trace mode exists, that file carries the log lines.
 
@@ -2686,11 +2693,22 @@ Implementation version. The implementation version is the date of the
 source in the form `YY.MM.DD`, two digits each, such as `26.11.25`.
 The `VERSION` file at the top of the source tree is its only source: the build
 reads it, refuses a value of another form and stamps it into the library and
-`openvddk-admin`. No other source file or script SHALL carry the version itself.
+`librevddk-admin`. No other source file or script SHALL carry the version itself.
 The claimed compatibility version stays VixDiskLib 8.0.3. The library names
 itself LibreVDDK with this version in its first log line
 (`LibreVDDK <version> (<commit>), independent implementation; …`) and in its client
 identification (`LibreVDDK/<version> (VixDiskLib 8.0.3 compatible) <program>`).
+
+Names (D-A010). The names the library and its kits use are LibreVDDK's: the
+client identification above, the client name `librevddk` in NFC's connection
+data, the own log file of §14, the administrative program `librevddk-admin`
+and its archive `librevddk-bundle-<time>.tar.gz`, the kits (§127, §129), the
+pkg-config module `librevddk` and the Go module `github.com/AltaStor/librevddk`.
+No program, file name or module name that a kit ships or the library creates
+SHALL be OpenVDDK's; OpenVDDK is named where the origin of the code is
+described (§88). Names that existing setups depend on stay: the `OpenVDDK.`
+configuration keys (§15), the `OPENVIX_` environment variables and the default
+HotAdd journal directory `/var/lib/openvix/hotadd`.
 
 Log line format (D-0021, D-A005). A message delivered to the consumer's log
 callbacks that belongs to an API call SHALL start with the reference's name
@@ -3657,6 +3675,7 @@ revision (§117).
 | D-A007 | 2026-11-28 | A Windows build: `vixDiskLib.dll` with the 43 public functions of VDDK 8.0.3 by name and the Windows layout, NBDSSL and NBD (HotAdd not built), the Go runtime started at load and the DLL pinned, cross-built in a second pinned container; VDDK 9.1 for Windows the reference of the Windows tests, run on Windows lab hosts with nbdkit's VDDK plugin and the project's consumers; the Windows kits (amends D-0013, D-0015, D-0046 and, for the Windows kit, D-A006 point 2) | §6, §8, §9, §10, §11.1, §49, §81, §82, §122, §124, §125, §127, §129 |
 | D-A008 | 2026-11-28 | `WriteAsync` over NBDSSL and NBD returns after its checks, before anything is sent, and calls back from a library thread, as the reference does; a library thread sends the accepted writes in call order, and requests of several calls are in flight together, up to `OpenVDDK.nbd.write.inFlight` (default 16); reads, Flush and Close wait for every write accepted before them; Flush and Close return the host's refusal over the session error that follows it; HotAdd unchanged (amends D-A002) | §131 |
 | D-A009 | 2026-12-03 | Go programs that use the library through cgo: on Linux, when the start of the library's runtime replaces a SIGURG handler, the library installs one that calls the runtime's handler and then the replaced one; nothing more without an earlier handler; Windows unchanged | §11.2 |
+| D-A010 | 2026-12-08 | LibreVDDK's names, at the OpenVDDK maintainer's request (LibreVDDK issue 4): the Go module `github.com/AltaStor/librevddk`, the administrative program `librevddk-admin` and its archive `librevddk-bundle-…`, the pkg-config module `librevddk` without the `openvddk` copy, the NFC client name `librevddk`, the own log file `librevddk-<user>/librevddk-<pid>.log` (the bundle also takes the old name); the `OpenVDDK.` keys, the `OPENVIX_` variables and the journal directory stay (amends D-0022, D-0029, D-0041, D-A006) | §14, §86, §127, §129 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks | §35, §50, §98, §109, §122 |
@@ -4143,7 +4162,7 @@ is in HOTADD-A001 to HOTADD-A008.
   never deleting a datastore file, with a warning that the disk's content
   is undefined until the copy is run again (§126.7). The kill points of
   §126.10 apply unchanged (HOTADD-A006). A writer stuck in uninterruptible
-  I/O keeps its record live; `openvddk-admin journal` says so and that a
+  I/O keeps its record live; `librevddk-admin journal` says so and that a
   detach through vCenter, or a power-off of the worker, frees it (D-A004).
 - **Logs:** Open logs at warning level that the disk is open for writing,
   with the VM, the disk and the proxy. Close logs the writes and bytes
@@ -4167,7 +4186,7 @@ examples, which are in the developer kit (§129, D-A006). It SHALL contain:
 ```text
 lib/libvixDiskLib.so.8.0.3          the library (and the .so.8 / .so links)
 lib64                               a link to lib, the layout nbdkit's VDDK plugin expects (D-0055)
-bin/openvddk-admin                  the administrative program of §104/§105 (D-0029)
+bin/librevddk-admin                 the administrative program of §104/§105 (D-0029, D-A010)
 ADMIN.md                            its manual
 README                              see 127.2
 KNOWN-DIFFERENCES                   differences from the reference (§99)
@@ -4197,8 +4216,8 @@ The README, in English, SHALL state:
 - every configuration key of the `OpenVDDK.` / `OpenVix.` namespace with
   its default, and the write switches' environment variables (§15);
 - where log messages go and how they look (§14, §15);
-- recovery after a crash (Cleanup, the journal directory, `openvddk-admin`);
-- what to collect when reporting a problem (`openvddk-admin bundle`);
+- recovery after a crash (Cleanup, the journal directory, `librevddk-admin`);
+- what to collect when reporting a problem (`librevddk-admin bundle`);
 - that the headers and examples for writing programs against the library
   are in the developer kit (§129).
 
@@ -4233,7 +4252,7 @@ container from a committed tree that has passed `make check-windows` and
 `bin\vixDiskLib.dll`, where VMware's package has it, `README.md` (127.2, with
 its Windows section), `KNOWN-DIFFERENCES.md`, `LICENSE`, `NOTICE`,
 `THIRD-PARTY-NOTICES`, `SBOM.spdx.json`, `BUILD.txt` and `SHA256SUMS`, and no
-`openvddk-admin`, whose tasks are HotAdd recovery and the diagnostic bundle of a
+`librevddk-admin`, whose tasks are HotAdd recovery and the diagnostic bundle of a
 Linux worker (amending D-A006 point 2 for this kit). `tools/kits-windows.sh`
 checks the exact file list, the PE gate (§9) on the shipped DLL, that every
 function the project's header declares is exported, and the exclusions of
@@ -4308,12 +4327,12 @@ Developers writing programs against LibreVDDK receive a developer kit
 - **Contents.** One archive, `librevddk-devkit-<version>-<commit>.tar.gz`
   (OpenVDDK's `openvddk-devkit-…`): the library and its links, `lib64`
   (a link to `lib`, as in the runtime kit, D-A006),
-  `lib/pkgconfig/librevddk.pc` (also as `openvddk.pc`, OpenVDDK's module
-  name), the two headers,
+  `lib/pkgconfig/librevddk.pc` (and no `openvddk.pc`, D-A010), the two
+  headers,
   `examples/` (`read-disk.c` and the other examples under
   `devkit/examples/`), `GUIDE.md`, `README.md`,
   `OPERATIONS.md` (the runtime kit's README), `KNOWN-DIFFERENCES.md`,
-  `ADMIN.md` and `bin/openvddk-admin`, `LICENSE`, `NOTICE`,
+  `ADMIN.md` and `bin/librevddk-admin`, `LICENSE`, `NOTICE`,
   `THIRD-PARTY-NOTICES`, `SBOM.spdx.json`,
   `BUILD.txt` and `SHA256SUMS`.
 - **Guide.** `devkit/GUIDE.md` is written by this project from the
@@ -4329,7 +4348,7 @@ Developers writing programs against LibreVDDK receive a developer kit
   runtime kit. It adds to that kit's files the two headers in `include\`,
   `lib\vixDiskLib.lib` and `lib\vixDiskLib.def`, the examples, `GUIDE.md`
   and `OPERATIONS.md`, with the developer kit's `README.md`; it has no `lib64`
-  link, no pkg-config file and no `openvddk-admin`. Its gate adds that every
+  link, no pkg-config file and no `librevddk-admin`. Its gate adds that every
   example builds against the kit alone with mingw-w64 (`make WINDOWS=1`,
   warnings as errors) and imports only `vixDiskLib.dll` and DLLs of Windows.
 

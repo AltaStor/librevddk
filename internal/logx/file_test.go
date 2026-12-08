@@ -98,7 +98,7 @@ func TestAllCallbacksNoOwnFile(t *testing.T) {
 	}
 }
 
-// Without callbacks, messages go to <tmp>/openvddk-<user>/openvddk-<pid>.log
+// Without callbacks, messages go to <tmp>/librevddk-<user>/librevddk-<pid>.log
 // with UTC time and level, secrets redacted, in a private directory.
 func TestNoCallbacksOwnFile(t *testing.T) {
 	fakeCallbacks(t)
@@ -106,8 +106,8 @@ func TestNoCallbacksOwnFile(t *testing.T) {
 	Infof("banner")
 	ConnectEx.Warnf("sign-in failed password=%s", "hunter2")
 	path := OwnFile()
-	if filepath.Dir(filepath.Dir(path)) != dir || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "openvddk-") ||
-		filepath.Base(path) != "openvddk-"+strconv.Itoa(os.Getpid())+".log" {
+	if filepath.Dir(filepath.Dir(path)) != dir || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "librevddk-") ||
+		filepath.Base(path) != "librevddk-"+strconv.Itoa(os.Getpid())+".log" {
 		t.Fatalf("own file at %q", path)
 	}
 	assertPrivate(t, filepath.Dir(path))
@@ -138,7 +138,7 @@ func TestSuppressedNotRerouted(t *testing.T) {
 // The configured file receives every message, delivered or not.
 func TestConfiguredFile(t *testing.T) {
 	got := fakeCallbacks(t, Info)
-	path := filepath.Join(t.TempDir(), "openvddk.log")
+	path := filepath.Join(t.TempDir(), "librevddk.log")
 	ownDir(t, path)
 	Infof("banner")
 	Close.Warnf("detach failed")
@@ -172,7 +172,7 @@ func TestNoFileOutsideInitExit(t *testing.T) {
 func TestOwnDirectoryMustBePrivate(t *testing.T) {
 	fakeCallbacks(t)
 	dir := ownDir(t, "")
-	makeShared(t, filepath.Join(dir, "openvddk-"+userName()))
+	makeShared(t, filepath.Join(dir, "librevddk-"+userName()))
 	Infof("banner")
 	if OwnFile() != "" {
 		t.Fatalf("own file created in a shared directory: %s", OwnFile())

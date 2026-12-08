@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openvddk/openvddk/internal/config"
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/config"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // OpenVix.nbd.sessions is 1 unless the file sets 1 to 16 (D-0045); other

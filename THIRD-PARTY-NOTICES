@@ -2,7 +2,7 @@ Third-party software in LibreVDDK binary builds
 
 No third-party source code is copied into this source tree. The following
 Go modules are compiled into the library (libvixDiskLib.so.8.0.3) and the
-administrative program (openvddk-admin) when they are built. Their licence
+administrative program (librevddk-admin) when they are built. Their licence
 texts follow. The versions are those pinned in go.mod and go.sum.
 
 | Module | Version | Licence |

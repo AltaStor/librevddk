@@ -12,9 +12,9 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/openvddk/openvddk/internal/nfc"
-	"github.com/openvddk/openvddk/internal/transport"
-	"github.com/openvddk/openvddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/nfc"
+	"github.com/AltaStor/librevddk/internal/transport"
+	"github.com/AltaStor/librevddk/internal/vix"
 )
 
 // fakeWriter plays the host's side of a writable NFC session for the core's write path, with the failures NET-A002

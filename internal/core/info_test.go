@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -8,7 +9,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/openvddk/openvddk/internal/vsphere"
+	"github.com/AltaStor/librevddk/internal/vsphere"
 )
 
 // Descriptors as observed for fixture points 0001 to 0003 (HOTADD-0006),

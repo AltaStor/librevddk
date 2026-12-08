@@ -22,7 +22,7 @@ CONTRACT.md §59–§78; the binding list of HotAdd tests is
 | `ledger-check` | `COMPATIBILITY.md` matches the manifest |
 | `repro` | two builds with independent caches are byte-identical (§82) |
 | `vixcopy` | builds the swap-test consumer (linked by SONAME) and checks its SHA-256 against FIPS 180-4 vectors; `vixcopy --random N --seed S` reads N blocks at random offsets and reports latency percentiles, a data checksum, CPU time and peak memory (§78) |
-| `admin` | builds `openvddk-admin`, the recovery utility and diagnostic bundle (§104, §105; docs/ADMIN.md) |
+| `admin` | builds `librevddk-admin`, the recovery utility and diagnostic bundle (§104, §105; docs/ADMIN.md) |
 | `trace` | builds the call tracer `build/trace/lib64/libvixDiskLib.so.8.0.3`, which records a consumer's calls and forwards them to the library named by `VIXTRACE_REAL`; `ovxtool tracediff` compares two traces (§77) |
 
 | `vet-windows` | the Go code vets for Windows without cgo (D-A007) |
