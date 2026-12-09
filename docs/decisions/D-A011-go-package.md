@@ -2,7 +2,7 @@
 
 - Date: 2026-12-09
 - Contract: §11.3, §86, §107, §108
-- Status: proposed (2026-12-09).
+- Status: accepted (2026-12-09, contract 26.12.09; proposed 2026-12-09).
 - Origin: the second proposal of OpenVDDK issue 5, Go packages that a Go program imports directly, which D-A009 left
   to a decision of its own.
 

@@ -6,11 +6,18 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## Unreleased
+## v26.12.09
+
+A Go package for Go programs (D-A011): a Go program imports
+`github.com/AltaStor/librevddk/go` and has the library built in, without
+cgo, a C toolchain or a library file. The C library, its interface (ABI),
+the headers, the configuration keys and every default are unchanged, so
+programs that use the C library, and their configuration files, need no
+change. The Go version of this release is `v0.26.1209`.
 
 ### New
 
-- **A Go package for Go programs** (D-A011, proposed): `import librevddk
+- **A Go package for Go programs** (D-A011): `import librevddk
   "github.com/AltaStor/librevddk/go"` builds the library into a Go
   program without cgo, a C toolchain or a library file, on Linux and
   Windows, with one Go runtime in the process. It reads and writes over
