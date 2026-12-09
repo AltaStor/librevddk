@@ -5,12 +5,14 @@ rules every component follows. It describes what exists and the agreed shape
 of what comes next. Each layer belongs to exactly one package.
 
 ```text
-consumer (a migration application, nbdkit, ...)
-        │  dlopen / DT_NEEDED libvixDiskLib.so.8.0.3, versioned symbols
-        ▼
-cabi/shim.c            C ABI: 43 exports, consumer memory, callbacks
+consumer (a migration application, nbdkit, ...)      Go program
+        │  dlopen / DT_NEEDED                         │  import, no cgo
+        │  libvixDiskLib.so.8.0.3, versioned symbols  │
+        ▼                                             ▼
+cabi/shim.c            C ABI: 43 exports,             go/  the Go package
+                       consumer memory, callbacks          (D-A011)
 cabi/exports.go        cgo bridge (local symbols only)
-        ▼
+        ▼                                             ▼
 internal/lifecycle     Init/InitEx/Exit state, configuration
 internal/core          connection and disk objects, handle registries, limits
 internal/handles       encoded-identifier registry
@@ -73,6 +75,25 @@ Cross-cutting packages:
   and the VMware VM check. `hotAddHere` in `internal/core` decides about
   HotAdd: built for this system and on a VMware VM. `internal/linuxdev`'s
   device layer and `internal/hotadd`'s host side are Linux-only.
+
+## The Go package (CONTRACT.md §11.3, D-A011)
+
+- **A second front end.** `go/` calls `internal/` as `cabi/exports.go` does,
+  with the same checks before each call, and logs the same failure lines.
+  Nothing of it reaches the C library: `cabi/` does not import it.
+- **No C, no `unsafe`.** `go/` reads and writes through `core.ReadBytes` and
+  `core.WriteBytes`, which take Go slices, where `cabi/` calls `Read` and
+  `Write` with consumer memory. Each pair shares its checks, in the same
+  order, and its transport code through the core's `buffer`, which is C
+  memory or a Go slice. Messages go to `Options.Log` through `logx.SetSink`,
+  without the C callbacks' rule for messages produced inside a callback.
+- **Synchronous only.** Several goroutines read and write a disk at once;
+  the core already runs reads in parallel and keeps writes in flight
+  together, so the package needs no asynchronous calls and leaves
+  the handle's I/O mode rule (A15) to the C interface.
+- **Version.** `go build` stamps no version; the package's `init` sets
+  `internal/buildinfo` from the module version the program was built with, so
+  the first log line and the client identification name it.
 
 ## Callbacks and threads (CONTRACT.md §13, §42)
 

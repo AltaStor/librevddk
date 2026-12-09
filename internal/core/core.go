@@ -953,8 +953,57 @@ func getDisk(h uint64, op string) (*Disk, error) {
 	return d, nil
 }
 
+// buffer is the memory of a read or a write: a consumer's C memory, or a Go slice of the Go package (D-A011).
+// Both go through the same checks, in the same order.
+type buffer struct {
+	c     unsafe.Pointer
+	b     []byte
+	goMem bool
+}
+
+// cMemory is consumer memory at p, possibly NULL.
+func cMemory(p unsafe.Pointer) buffer { return buffer{c: p} }
+
+// goMemory is the Go slice p, whose length is a whole number of sectors.
+func goMemory(p []byte) buffer { return buffer{b: p, goMem: true} }
+
+// null reports a NULL buffer: C memory without a pointer.
+// Go memory is never NULL; a slice of no sectors is a call of no sectors.
+func (b buffer) null() bool { return !b.goMem && b.c == nil }
+
+// sectors returns the first count sectors of the buffer, once count has been checked against the disk.
+// For Go memory count is the slice's own number of sectors.
+func (b buffer) sectors(count uint64) []byte {
+	if b.goMem {
+		return b.b[:count*512]
+	}
+	return unsafe.Slice((*byte)(b.c), count*512)
+}
+
+// wholeSectors checks that a Go slice holds whole sectors and returns how many.
+func wholeSectors(fn string, p []byte) (uint64, error) {
+	if len(p)%512 != 0 {
+		return 0, vix.New(vix.EInvalidArg, fn, fmt.Errorf("%d bytes are not whole sectors of 512 bytes", len(p)))
+	}
+	return uint64(len(p)) / 512, nil
+}
+
 // Read implements VixDiskLib_Read into consumer memory buf.
 func Read(h uint64, start, count uint64, buf unsafe.Pointer) error {
+	return readSectors(h, start, count, cMemory(buf))
+}
+
+// ReadBytes reads len(p) bytes, whole sectors, at sector start into p: Read for the Go package (D-A011), with its
+// checks and answers.
+func ReadBytes(h, start uint64, p []byte) error {
+	count, err := wholeSectors("Read", p)
+	if err != nil {
+		return err
+	}
+	return readSectors(h, start, count, goMemory(p))
+}
+
+func readSectors(h uint64, start, count uint64, buf buffer) error {
 	d, err := getDisk(h, "Read")
 	if err != nil {
 		return err
@@ -967,13 +1016,13 @@ func Read(h uint64, start, count uint64, buf unsafe.Pointer) error {
 	if count == 0 {
 		return nil
 	}
-	if buf == nil {
+	if buf.null() {
 		return codeErr(vix.EInvalidArg, "NULL buffer")
 	}
 	if start >= d.sectors || count > d.sectors-start {
 		return vix.New(vix.EDiskOutOfRange, "Read", fmt.Errorf("sectors %d+%d outside %d", start, count, d.sectors))
 	}
-	p := unsafe.Slice((*byte)(buf), count*512)
+	p := buf.sectors(count)
 	t := time.Now()
 	if err := d.readAt(p, int64(start*512)); err != nil {
 		code := vix.ToCode(err)

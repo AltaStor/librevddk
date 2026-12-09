@@ -29,6 +29,7 @@ type Options struct {
 	LibDir       string
 	ConfigFile   string // "" when NULL
 	Legacy       bool   // VixDiskLib_Init rather than InitEx
+	GoPackage    bool   // Init of the Go package rather than of the C interface (D-A011)
 }
 
 // State is the global library state.
@@ -114,11 +115,15 @@ func (s *State) Init(o Options) vix.Code {
 	s.writesBy = writesBy
 	s.mu.Unlock()
 
+	client := fmt.Sprintf("client %d.%d", o.Major, o.Minor)
+	if o.GoPackage {
+		client = "a Go program (package librevddk)"
+	}
 	if again {
-		logx.Infof("re-initialized for client %d.%d", o.Major, o.Minor)
+		logx.Infof("re-initialized for %s", client)
 	} else {
 		logx.Infof("%s", buildinfo.String())
-		logx.Infof("initialized for client %d.%d; available transport modes: %s", o.Major, o.Minor, transport.ListModes())
+		logx.Infof("initialized for %s; available transport modes: %s", client, transport.ListModes())
 	}
 	for _, sw := range Switches {
 		if by := writesBy[sw.Family]; len(by) > 0 {

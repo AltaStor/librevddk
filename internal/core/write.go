@@ -188,6 +188,20 @@ func IsWritable(h uint64) bool {
 // handle's earlier writes, read-only, then the arguments. A write past the end is refused before anything is sent,
 // its part inside the disk included (NET-A002).
 func Write(h uint64, start, count uint64, buf unsafe.Pointer) error {
+	return writeSectors(h, start, count, cMemory(buf))
+}
+
+// WriteBytes writes len(p) bytes, whole sectors, from p at sector start: Write for the Go package (D-A011), with its
+// checks and answers.
+func WriteBytes(h, start uint64, p []byte) error {
+	count, err := wholeSectors("Write", p)
+	if err != nil {
+		return err
+	}
+	return writeSectors(h, start, count, goMemory(p))
+}
+
+func writeSectors(h uint64, start, count uint64, buf buffer) error {
 	d, err := getDisk(h, "Write")
 	if err != nil {
 		return err
@@ -200,7 +214,7 @@ func Write(h uint64, start, count uint64, buf unsafe.Pointer) error {
 	if err := d.writeArgs("Write", start, count, buf); err != nil || count == 0 {
 		return err
 	}
-	p, t := unsafe.Slice((*byte)(buf), count*512), time.Now()
+	p, t := buf.sectors(count), time.Now()
 	if d.att != nil {
 		return d.writeHotAdd("Write", p, start, count, t)
 	}
@@ -225,7 +239,7 @@ func WriteAsync(h uint64, start, count uint64, buf unsafe.Pointer, done func(err
 		return vix.New(vix.EAsyncMixedMode, "WriteAsync", nil)
 	}
 	d.mu.RLock()
-	err = d.writeArgs("WriteAsync", start, count, buf)
+	err = d.writeArgs("WriteAsync", start, count, cMemory(buf))
 	if vix.ToCode(err) == vix.EInvalidHandle {
 		d.mu.RUnlock() // closed meanwhile
 		return err
@@ -250,7 +264,7 @@ func WriteAsync(h uint64, start, count uint64, buf unsafe.Pointer, done func(err
 
 // writeArgs checks a write of count sectors at start from buf on an open handle: read-only, then the arguments. A
 // zero count is a write that does nothing. d.mu is held.
-func (d *Disk) writeArgs(fn string, start, count uint64, buf unsafe.Pointer) error {
+func (d *Disk) writeArgs(fn string, start, count uint64, buf buffer) error {
 	switch {
 	case d.closed:
 		return vix.New(vix.EInvalidHandle, fn, nil)
@@ -258,7 +272,7 @@ func (d *Disk) writeArgs(fn string, start, count uint64, buf unsafe.Pointer) err
 		return vix.New(vix.EFileReadOnly, fn, nil)
 	case count == 0:
 		return nil
-	case buf == nil:
+	case buf.null():
 		return codeErr(vix.EInvalidArg, "NULL buffer")
 	case start >= d.sectors || count > d.sectors-start:
 		return vix.New(vix.EDiskOutOfRange, fn, fmt.Errorf("sectors %d+%d outside %d", start, count, d.sectors))

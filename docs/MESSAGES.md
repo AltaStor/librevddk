@@ -34,19 +34,19 @@ file listed here.
 
 | Where | Level | Text | When |
 |---|---|---|---|
-| internal/lifecycle/lifecycle.go:120 | LOG | `LibreVDDK <version> (<commit>), independent implementation; VixDiskLib 8.0.3 ABI (…)` | first successful Init/InitEx |
-| internal/lifecycle/lifecycle.go:121 | LOG | `initialized for client %d.%d; available transport modes: %s` | same |
-| internal/lifecycle/lifecycle.go:118 | LOG | `re-initialized for client %d.%d` | Init/InitEx while initialized |
-| internal/lifecycle/lifecycle.go:125 | LOG | `writes over %s enabled by %s: a disk opened without the read-only flag may be written` | Init/InitEx, once for each transport family a switch outside the program turns writes on for: `OPENVIX_HOTADD_WRITE` or `OPENVIX_NBD_WRITE`, `OpenVDDK.hotadd.write` or `OpenVDDK.nbd.write` in the configuration file, each one that does (D-A001) |
-| internal/lifecycle/lifecycle.go:106 | WARN | `writes: %s` | Init/InitEx, once for each problem with a switch: a value that is not a switch value in the environment or in the configuration file; writes over that family stay off from that source (D-A001) |
-| internal/lifecycle/lifecycle.go:64 | WARN | `client requested VixDiskLib %d.%d; this library provides 8.0` | client version above 8.0 (the call fails) |
-| internal/lifecycle/lifecycle.go:93 | WARN | `configuration file not used: %v` | the configuration file cannot be read |
-| internal/lifecycle/lifecycle.go:96 | WARN | `configuration: %s` | one line per problem in the file (`internal/config/config.go:89`, `:97`, `:101`, `:110`, `:115`: malformed line, unterminated quote, repeated key, unknown project key) |
-| internal/lifecycle/lifecycle.go:89 | WARN | `configuration: %s` | Init/InitEx when `vixDiskLib.transport.LogLevel` (0 to 6) or `vixDiskLib.nfc.LogLevel` (0 to 4) is not a level; every message is then delivered (D-0049) |
-| internal/lifecycle/lifecycle.go:99 | WARN | `configuration: %s has no effect in this library: %s` | Init/InitEx, once for each key VMware documents that is set in the file but not acted on, with the reason (`internal/config/config.go`, `notHonoured`; D-0048) |
-| internal/lifecycle/lifecycle.go:102 | WARN | `OpenVDDK.trace.file %q not used: %v` | the configured log file cannot be opened |
-| internal/core/core.go:1160 | WARN | `OpenVDDK.hotadd.readAheadKB = %q is not 0 or a multiple of 4 up to 65536; using %d` | HotAdd Open with an invalid value |
-| internal/core/core.go:1168 | WARN | `OpenVDDK.hotadd.readAheadDepth = %q is not 1 to 64; using %d` | same |
+| internal/lifecycle/lifecycle.go:125 | LOG | `LibreVDDK <version> (<commit>), independent implementation; VixDiskLib 8.0.3 ABI (…)` | first successful Init/InitEx |
+| internal/lifecycle/lifecycle.go:126 | LOG | `initialized for %s; available transport modes: %s` | same; the first `%s` is `client <major>.<minor>` for a C program and `a Go program (package librevddk)` under the Go package's `Init` (D-A011) |
+| internal/lifecycle/lifecycle.go:123 | LOG | `re-initialized for %s` | Init/InitEx, or the Go package's `Init`, while initialized; `%s` as above |
+| internal/lifecycle/lifecycle.go:130 | LOG | `writes over %s enabled by %s: a disk opened without the read-only flag may be written` | Init/InitEx, once for each transport family a switch outside the program turns writes on for: `OPENVIX_HOTADD_WRITE` or `OPENVIX_NBD_WRITE`, `OpenVDDK.hotadd.write` or `OpenVDDK.nbd.write` in the configuration file, each one that does (D-A001) |
+| internal/lifecycle/lifecycle.go:107 | WARN | `writes: %s` | Init/InitEx, once for each problem with a switch: a value that is not a switch value in the environment or in the configuration file; writes over that family stay off from that source (D-A001) |
+| internal/lifecycle/lifecycle.go:65 | WARN | `client requested VixDiskLib %d.%d; this library provides 8.0` | client version above 8.0 (the call fails) |
+| internal/lifecycle/lifecycle.go:94 | WARN | `configuration file not used: %v` | the configuration file cannot be read |
+| internal/lifecycle/lifecycle.go:97 | WARN | `configuration: %s` | one line per problem in the file (`internal/config/config.go:89`, `:97`, `:101`, `:110`, `:115`: malformed line, unterminated quote, repeated key, unknown project key) |
+| internal/lifecycle/lifecycle.go:90 | WARN | `configuration: %s` | Init/InitEx when `vixDiskLib.transport.LogLevel` (0 to 6) or `vixDiskLib.nfc.LogLevel` (0 to 4) is not a level; every message is then delivered (D-0049) |
+| internal/lifecycle/lifecycle.go:100 | WARN | `configuration: %s has no effect in this library: %s` | Init/InitEx, once for each key VMware documents that is set in the file but not acted on, with the reason (`internal/config/config.go`, `notHonoured`; D-0048) |
+| internal/lifecycle/lifecycle.go:103 | WARN | `OpenVDDK.trace.file %q not used: %v` | the configured log file cannot be opened |
+| internal/core/core.go:1209 | WARN | `OpenVDDK.hotadd.readAheadKB = %q is not 0 or a multiple of 4 up to 65536; using %d` | HotAdd Open with an invalid value |
+| internal/core/core.go:1217 | WARN | `OpenVDDK.hotadd.readAheadDepth = %q is not 1 to 64; using %d` | same |
 | internal/core/nbd.go:140 | WARN | `OpenVDDK.nbd.inFlight = %q is not 1 to 64; using %d` | Open over NBD or NBDSSL with an invalid value (D-0037) |
 | internal/core/nbd.go:147 | WARN | `OpenVDDK.nbd.write.inFlight = %q is not 1 to 64; using %d` | same (D-A008) |
 | internal/core/nbd.go:154 | WARN | `OpenVDDK.nbd.sessions = %q is not 1 to 16; using %d` | same (D-0045) |
@@ -56,7 +56,7 @@ file listed here.
 | internal/core/nbd.go:202 | WARN | `%s = %q is not a positive number of bytes; the default is used` | the same for one of the four `vixDiskLib.nfcAio.SocketOption` keys (D-0049) |
 | internal/core/nbd.go:165 | WARN | `OpenVDDK.nbd.readAheadKB = %q is not valid; using %d` | same |
 | internal/core/nbd.go:172 | WARN | `OpenVDDK.nbd.readAheadDepth = %q is not 1 to 64; using %d` | same |
-| internal/core/core.go:1184 | WARN | `OpenVDDK.hotadd.reconfigureReads = %q is not 0 to 64; using %d` | same (D-0024) |
+| internal/core/core.go:1233 | WARN | `OpenVDDK.hotadd.reconfigureReads = %q is not 0 to 64; using %d` | same (D-0024) |
 
 ### `VixDiskLib_ConnectEx`
 
@@ -69,8 +69,8 @@ file listed here.
 | internal/core/core.go:413 | LOG | `sign-in failed, reported at Open: %v` | HotAdd requested, sign-in failed |
 | internal/core/core.go:418 | LOG | `HotAdd proxy check left to Open: %v` | HotAdd requested, the proxy check could not run |
 | internal/core/core.go:358 | WARN | `No transport modes available to access disks: %v` | HotAdd the only transport the connection could use (`hotadd` alone, or no list) and the BIOS UUID selects several VMs (D-0018, NBD-0013; the call fails with 3) |
-| cabi/exports.go:175 | WARN | `%v` (the error chain) | ConnectEx/Connect failed. An error without an operation name now starts with the code's text (`VixDiskLib_ConnectEx: An argument is not valid (VIX_E_INVALID_ARG): …`; LOG-0001, gap G9, fixed in 0.6.9) |
-| cabi/exports.go:154 | WARN | `local (hosted) disk access is not supported by this version` | ConnectEx without a server |
+| cabi/exports.go:178; go/conn.go (Connect) | WARN | `%v` (the error chain) | ConnectEx/Connect failed. An error without an operation name now starts with the code's text (`VixDiskLib_ConnectEx: An argument is not valid (VIX_E_INVALID_ARG): …`; LOG-0001, gap G9, fixed in 0.6.9) |
+| cabi/exports.go:157 | WARN | `local (hosted) disk access is not supported by this version` | ConnectEx without a server |
 
 ### `VixDiskLib_OpenEx` (Open and the steps inside it)
 
@@ -128,28 +128,28 @@ file listed here.
 
 | Where | Level | Text | When |
 |---|---|---|---|
-| cabi/exports.go:203 | WARN | `Cannot open disk %s. Error %d (%s): %v` | Open failed. Reasons (0.6.9 on) include: no snapshot while the VM is powered on (13, from 0.6.13; a powered-off VM is read without one, D-0031); the disk is not in the VM (A16), a file of its chain is missing (A10), the proxy's host cannot see its datastore (A7), an independent disk (A8; from 0.7.0, 01e92be, answered as not a disk of the VM over every transport, 1 with nbd alone, as the reference does, NBD-0012), no free SCSI slot (A2), a physical-mode RDM (before 01e92be every RDM) or an encrypted disk — all with code 13 —; a rejected sign-in (3014); TLS identity not verified (1); unknown snapshot (13003); the same disk already attached (1) |
+| cabi/exports.go:203; go/conn.go (Conn.Open) | WARN | `Cannot open disk %s. Error %d (%s): %v` | Open failed. Reasons (0.6.9 on) include: no snapshot while the VM is powered on (13, from 0.6.13; a powered-off VM is read without one, D-0031); the disk is not in the VM (A16), a file of its chain is missing (A10), the proxy's host cannot see its datastore (A7), an independent disk (A8; from 0.7.0, 01e92be, answered as not a disk of the VM over every transport, 1 with nbd alone, as the reference does, NBD-0012), no free SCSI slot (A2), a physical-mode RDM (before 01e92be every RDM) or an encrypted disk — all with code 13 —; a rejected sign-in (3014); TLS identity not verified (1); unknown snapshot (13003); the same disk already attached (1) |
 
 ### `VixDiskLib_Read`, `GetInfo`, `GetTransportMode`, `QueryAllocatedBlocks`
 
 | Where | Level | Text | When |
 |---|---|---|---|
-| internal/core/core.go:988 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | a Read failed: the device returned an I/O error (7, as the reference), the device went away (1, as the reference), the range is outside the disk (catalogue S1, S2; HOTADD-0023) |
-| internal/core/core.go:985 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | the same over NBD or NBDSSL, as an NFC message (it follows `vixDiskLib.nfc.LogLevel`, D-0049) |
-| internal/core/write.go:279 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
-| internal/core/write.go:321 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
+| internal/core/core.go:1037 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | a Read failed: the device returned an I/O error (7, as the reference), the device went away (1, as the reference), the range is outside the disk (catalogue S1, S2; HOTADD-0023) |
+| internal/core/core.go:1034 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | the same over NBD or NBDSSL, as an NFC message (it follows `vixDiskLib.nfc.LogLevel`, D-0049) |
+| internal/core/write.go:293 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
+| internal/core/write.go:335 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
 | internal/core/nbd.go:427 | WARN | `The ESXi host ended the NFC session for this disk: it accepted no more transfers. …` | once per disk, after the first read (or ReadAsync) the host ended with SessionComplete, which returns 1: the host's NFC memory is the likely cause; the line says what to do (NBD-0033). On a disk open for writing also for a read the host ended, and not after a failed write or flush (D-A002) |
-| internal/core/write.go:292 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002); for a WriteAsync from a library thread, before its callback (D-A008): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session, for a write in flight when the host ended the session and for every write after it |
-| internal/core/write.go:330 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
+| internal/core/write.go:306 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002); for a WriteAsync from a library thread, before its callback (D-A008): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session, for a write in flight when the host ended the session and for every write after it |
+| internal/core/write.go:344 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
 | internal/core/async.go:131 | WARN | `ReadAsync %d sectors at %d of %s failed: error %d (%s): %v` | an asynchronous read over NBD or NBDSSL failed (14009 when the NFC connection was lost, as the reference); the callback receives the code |
 | internal/core/nbd.go:94 | LOG | `%s: the NFC session had already ended (%v); nothing to release on the host` | Close over NBD or NBDSSL after a read saw the connection end; Close succeeds |
 | internal/core/nbdwrite.go:279 | WARN | `%s: closing the file after the writes: %v` | Close of a disk open for writing over NBDSSL or NBD, when closing the file or the session fails after the flush (D-A002) |
-| internal/core/core.go:1026 | LOG | `read %d GiB of %s so far: %.0f MiB/s since open; %.0f s of %.0f s spent inside Read` | every 10 GiB read on one handle |
-| internal/core/core.go:1071 | LOG | `%s: %d sectors, adapter %d, %d link(s)` | every GetInfo |
-| internal/core/core.go:1081 | LOG | `%s: %s` (disk, transport) | every GetTransportMode |
-| internal/core/core.go:1118 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use (the ESXi host's map over NFC)` | every QueryAllocatedBlocks with a non-empty range, answered by the host over NFC as the reference (D-0036, NET-0002) |
-| internal/core/core.go:1128 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use` | every QueryAllocatedBlocks with a non-empty range, answered from vCenter's allocation map when NFC is not available (D-0035, D-0036) |
-| internal/core/core.go:1132 | LOG | `%s: sectors %d+%d chunk %d: 1 block of %d sectors (%s reports the range as allocated)` (HotAdd, NBDSSL or NBD) | every QueryAllocatedBlocks with a non-empty range when there is no allocation map |
+| internal/core/core.go:1075 | LOG | `read %d GiB of %s so far: %.0f MiB/s since open; %.0f s of %.0f s spent inside Read` | every 10 GiB read on one handle |
+| internal/core/core.go:1120 | LOG | `%s: %d sectors, adapter %d, %d link(s)` | every GetInfo |
+| internal/core/core.go:1130 | LOG | `%s: %s` (disk, transport) | every GetTransportMode |
+| internal/core/core.go:1167 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use (the ESXi host's map over NFC)` | every QueryAllocatedBlocks with a non-empty range, answered by the host over NFC as the reference (D-0036, NET-0002) |
+| internal/core/core.go:1177 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use` | every QueryAllocatedBlocks with a non-empty range, answered from vCenter's allocation map when NFC is not available (D-0035, D-0036) |
+| internal/core/core.go:1181 | LOG | `%s: sectors %d+%d chunk %d: 1 block of %d sectors (%s reports the range as allocated)` (HotAdd, NBDSSL or NBD) | every QueryAllocatedBlocks with a non-empty range when there is no allocation map |
 | internal/core/allocation.go:103 | LOG | `%s: the ESXi host's allocation map is not available over NFC (%v); using vCenter's map` | the first QueryAllocatedBlocks on a handle whose NFC query fails (port 902 not reachable, ticket refused for a missing privilege, which the message names, protocol error); the handle then uses vCenter's map (D-0036) |
 | internal/core/allocation.go:147 | LOG | `%s: allocation map from vCenter: %d area(s), %d of %d sectors in use` | the first QueryAllocatedBlocks on a handle, when vCenter answers (D-0035) |
 | internal/core/allocation.go:125 | LOG | `%s: vCenter's allocation map is not available (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle, when vCenter refuses its map for a missing privilege (Allow read-only disk access); the message names it |
@@ -177,9 +177,9 @@ file listed here.
 | internal/hotadd/write.go:155 | WARN | `HotAdd: %s of VM %s was open for writing when its process ended; the writes may be incomplete and the disk's content is undefined until the copy is run again` | a writable attachment was recovered, by Open's recovery or after a new sign-in at Close (D-A003) |
 | internal/core/core.go:901 | WARN | `%s: finishing the detach after a new sign-in failed: %v` | the new sign-in or the recovery failed (A4) |
 | internal/core/core.go:904 | WARN | `%s: %v` | Close failed; the journal record is kept for recovery |
-| internal/core/core.go:1048 | LOG | `closed %s: %d reads, %d bytes, %.0f MiB/s since open; %.3f s of %.3f s spent inside Read; close took %.3f s` | Close succeeded |
-| internal/core/core.go:1060 | LOG | `wrote %s: %d writes, %d bytes, %.0f MiB/s of Write time; %.3f s spent inside Write` | Close of a disk that was written |
-| internal/core/core.go:1050–853 | LOG | `Disk Open Time: %d milliseconds.`, `Disk Close Time: …`, `Disk IO Time: …`, and with reads `Disk IO Size: %d sectors`, `Disk IO Count: %d`, `Disk IO Speed: %.2f MB/s` (no function name) | after the `closed` line (D-0021) |
+| internal/core/core.go:1097 | LOG | `closed %s: %d reads, %d bytes, %.0f MiB/s since open; %.3f s of %.3f s spent inside Read; close took %.3f s` | Close succeeded |
+| internal/core/core.go:1109 | LOG | `wrote %s: %d writes, %d bytes, %.0f MiB/s of Write time; %.3f s spent inside Write` | Close of a disk that was written |
+| internal/core/core.go:1099–853 | LOG | `Disk Open Time: %d milliseconds.`, `Disk Close Time: …`, `Disk IO Time: …`, and with reads `Disk IO Size: %d sectors`, `Disk IO Count: %d`, `Disk IO Speed: %.2f MB/s` (no function name) | after the `closed` line (D-0021) |
 
 ### `VixDiskLib_Disconnect`
 
@@ -195,11 +195,11 @@ file listed here.
 |---|---|---|---|
 | internal/core/access.go:54 | LOG | `relocation of %s disabled for %q` (PrepareForAccess) | PrepareForAccess succeeded |
 | internal/core/access.go:89 | LOG | `%v` (EndAccess) | re-enabling failed; EndAccess still returns success, as the reference does |
-| cabi/exports.go:331 | WARN | `%v` (PrepareForAccess or EndAccess) | the call failed. On a connection to an ESXi host both calls fail after signing in, with 20 and the reason `the server is an ESXi host, not vCenter: relocation can be disabled and enabled only through vCenter`, as the reference answers them (D-0052, NET-0005) |
-| cabi/exports.go:348 | WARN | `%v` (Cleanup) | Cleanup failed |
-| internal/lifecycle/lifecycle.go:140 | LOG | `exit` (Exit) | Exit after a successful Init |
+| cabi/exports.go:334; go/conn.go (access) | WARN | `%v` (PrepareForAccess or EndAccess) | the call failed. On a connection to an ESXi host both calls fail after signing in, with 20 and the reason `the server is an ESXi host, not vCenter: relocation can be disabled and enabled only through vCenter`, as the reference answers them (D-0052, NET-0005) |
+| cabi/exports.go:351; go/conn.go (Cleanup) | WARN | `%v` (Cleanup) | Cleanup failed |
+| internal/lifecycle/lifecycle.go:145 | LOG | `exit` (Exit) | Exit after a successful Init |
 | cabi/exports.go:531 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
-| cabi/exports.go:154 | WARN | `this call is not supported by this version` (under the call's own name) | CheckRepair, Rename, GetConnectParams and the connection and disk operations this version does not implement |
+| cabi/exports.go:157 | WARN | `this call is not supported by this version` (under the call's own name) | CheckRepair, Rename, GetConnectParams and the connection and disk operations this version does not implement |
 
 ## Error texts
 

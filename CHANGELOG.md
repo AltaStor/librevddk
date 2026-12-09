@@ -6,6 +6,32 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+### New
+
+- **A Go package for Go programs** (D-A011, proposed): `import librevddk
+  "github.com/AltaStor/librevddk/go"` builds the library into a Go
+  program without cgo, a C toolchain or a library file, on Linux and
+  Windows, with one Go runtime in the process. It reads and writes over
+  HotAdd, NBDSSL and NBD with the rules, codes and messages of the C calls
+  it follows; a disk is an `io.ReaderAt` and an `io.WriterAt`, read and
+  written from several goroutines at once. Writes are switched on outside
+  the program, as for a C program. Its interface is at version 0; release
+  YY.MM.DD has the Go tag `v0.YY.MDD`, such as `v0.27.105` for 27.01.05.
+  The C library, its interface and the kits are unchanged.
+- The first log line of a program built with the Go package names
+  the module version it was built with, and the next one says
+  `initialized for a Go program (package librevddk)`.
+- `make go-package`, part of `make check`, tests the package with cgo off
+  and vets it for Windows.
+
+### Documentation
+
+- Contract 26.12.09: §11.3 (the Go package), §86 (its version), §108.
+- The developer guide's "Go programs" offers the Go package first and
+  cgo where a program must also run with VMware's library.
+
 ## v26.12.08
 
 LibreVDDK's own names in place of OpenVDDK's, at the request of OpenVDDK's

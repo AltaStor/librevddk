@@ -14,6 +14,7 @@
 #                      (needs OPENVIX_REF_DIR; private, never in public CI)
 #   make repro         two clean builds must be byte-identical
 #   make fuzz          every fuzz target for FUZZTIME (default 60s) each
+#   make go-package    the Go package tested with cgo off, and vetted for Windows (D-A011)
 #   make admin         build/bin/librevddk-admin (recovery utility, diagnostic bundle)
 #   make sbom          build/sbom.spdx.json: SPDX 2.3 SBOM of the library and
 #                      librevddk-admin (fails on a module without a reviewed license)
@@ -70,13 +71,13 @@ CFLAGS_TEST := -std=gnu11 -O2 -g -Wall -Wextra -Werror -Iinclude
 LIB_SOURCES := $(shell find cabi internal include -type f) go.mod
 
 .PHONY: all check devkit lib vet vet-windows check-windows lib-windows vet-windows-cgo pe-gate repro-windows \
-        windows-tests nbdkit-windows runtime-windows devkit-windows env-report-windows fmt-check test race fuzz-smoke fuzz admin trace abi-gate conformance fork-test signal-test cabi-guard FORCE \
+        windows-tests nbdkit-windows runtime-windows devkit-windows env-report-windows fmt-check test race go-package fuzz-smoke fuzz admin trace abi-gate conformance fork-test signal-test cabi-guard FORCE \
         differential reference-transcript ref-elf-facts layout ledger \
         ledger-check repro env-report clean vixcopy consumer-selftest runtime evalkit compat-header compat-build sbom headers
 
 all: lib
 
-check: headers fmt-check vet vet-windows cabi-guard test race lib abi-gate fork-test signal-test layout conformance vixcopy admin trace \
+check: headers fmt-check vet vet-windows cabi-guard test race go-package lib abi-gate fork-test signal-test layout conformance vixcopy admin trace \
        ledger-check sbom \
        compat-header compat-build
 
@@ -104,7 +105,7 @@ $(LIBDIR)/$(SONAME): $(LIB_SOURCES) Makefile $(BINDIR)/ovxtool $(OUT)/stamp.txt
 # ---- Go checks -------------------------------------------------------------
 
 fmt-check:
-	@out=$$(gofmt -l cabi cmd internal tools tests/gohost); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l cabi cmd go internal tools tests/gohost); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 vet:
 	go vet ./...
@@ -118,7 +119,13 @@ test:
 	go test ./...
 
 race:
-	go test -race ./cmd/... ./internal/... ./tools/...
+	go test -race ./cmd/... ./go/... ./internal/... ./tools/...
+
+# The Go package in go/ (D-A011) is for programs built without cgo: its tests run with cgo off, and it is vetted for
+# Windows.
+go-package:
+	CGO_ENABLED=0 go test -count=1 ./go/...
+	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./go/...
 
 fuzz-smoke:
 	go test ./internal/config -run '^$$' -fuzz FuzzParse -fuzztime 20s

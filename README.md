@@ -73,6 +73,10 @@ fix open an issue before you start. Problem reports and questions are welcome as
   versions; the status of each function is in [COMPATIBILITY.md](COMPATIBILITY.md). Behaviour that
   differs from VMware's library on purpose is listed in
   [runtime/KNOWN-DIFFERENCES.md](runtime/KNOWN-DIFFERENCES.md).
+- Go programs, through the Go package `github.com/AltaStor/librevddk/go`, which builds the library
+  into the program without cgo, on Linux and Windows, with the rules of the C interface (D-A011;
+  "Go programs" in [devkit/GUIDE.md](devkit/GUIDE.md)). Its interface is at version 0 and may
+  change from one release to the next.
 
 How to install and run the library is described in the user guide,
 [runtime/README.md](runtime/README.md); the developer guide is [devkit/GUIDE.md](devkit/GUIDE.md);
@@ -238,6 +242,8 @@ OPENVIX_REF_DIR=/path/to/vmware-vix-disklib-distrib \
 
 - `cabi/`: C ABI boundary: exported functions, callbacks, version script, layout pins; Go bridge
   (`package main`, c-shared); for Windows the module definition file and the version resource.
+- `go/`: the Go package `librevddk`, LibreVDDK's Go interface for programs built without cgo
+  (D-A011).
 - `include/`: independently written declarations: `openvix/vixdisklib_abi.h` and
   the source-compatibility header `vixDiskLib.h` (D-0038).
 - `internal/`: Go implementation: `vix` errors, `lifecycle`, `config`, `handles`, `core`,

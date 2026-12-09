@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.08  
+**LibreVDDK Document version:** 26.12.09  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -254,6 +254,11 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   file `librevddk-<user>/librevddk-<pid>.log`; the configuration keys, the
   environment variables and the journal directory stay (§14, §86, §127,
   §129).
+- LibreVDDK 26.12.09 — The Go package (D-A011, proposed): `librevddk` in
+  `go/`, LibreVDDK's Go interface for programs built without cgo, with
+  the rules of the C calls it corresponds to, synchronous reads and
+  writes, writes switched on outside the program, and the Go tag
+  `v0.YY.MDD` of each release; `make go-package` (§11.3, §86, §108).
 
 ---
 
@@ -762,6 +767,51 @@ library's, and both stop goroutines with SIGURG.
   garbage, both under a time limit.
 
 On Windows a Go runtime stops threads without signals, and nothing changes.
+
+## 11.3 The Go package (D-A011)
+
+A Go program MAY use the library without cgo, through the package
+`librevddk` in the directory `go/` of the module (import path
+`github.com/AltaStor/librevddk/go`). The package is LibreVDDK's own
+interface, outside the compatibility ABI (§107), and builds the library's
+code into the program.
+
+- The package SHALL build and pass its tests with cgo off on Linux and
+  Windows; `make go-package`, part of `make check`, runs them.
+- Each call SHALL keep the rules of the C call it corresponds to: the same
+  checks, answers, configuration file, environment variables and log
+  messages, named after the VixDiskLib call. A failure SHALL carry the code
+  a C program gets for it. Arguments that only Go has are refused with
+  `VIX_E_INVALID_ARG`.
+- Writes SHALL stay off unless a switch outside the program turns them on
+  (§15, D-A001). The zero values read: a disk is opened for writing only with
+  `OpenWrite`, on a connection made with `ConnectParams.Writable`.
+- Reads and writes are synchronous and may run from several goroutines at
+  once; the package offers no `ReadAsync`, `WriteAsync` or `Wait`. `ReadAt`
+  and `WriteAt` take byte offsets: a read past the end returns the part
+  inside the disk and `io.EOF`, a read of partial sectors goes through whole
+  sectors, and a write takes whole sectors only.
+- The library's state belongs to the process: `Init` and `Exit` are
+  functions of the package.
+
+| C interface | Go package |
+|---|---|
+| `InitEx`, `Exit` | `Init`, `Exit` |
+| `ListTransportModes` | `Transports` |
+| `ConnectEx`, `Disconnect` | `Connect`, `Conn.Close` |
+| `Open`, `Close` | `Conn.Open`, `Disk.Close` |
+| `Read`, `Write`, `Flush` | `Disk.ReadAt`, `Disk.WriteAt`, `Disk.Flush` |
+| `GetInfo`, `GetTransportMode` | `Disk.Info`, `Disk.Transport` |
+| `QueryAllocatedBlocks` | `Disk.Allocated` |
+| `GetMetadataKeys`, `ReadMetadata` | `Disk.MetadataKeys`, `Disk.Metadata` |
+| `PrepareForAccess`, `EndAccess`, `Cleanup` | the functions of the same names |
+| `GetErrorText` | `Code.Error`, `Code.Name` |
+
+The package is at version 0: its interface MAY change from one release to
+the next. Each release `YY.MM.DD` SHALL have the Go tag `v0.YY.MDD` on
+its commit besides `vYY.MM.DD`, the month and day as one number without
+a leading zero (`v0.26.1209`, `v0.27.105`). The kits are unchanged: a Go
+program takes the package as a module.
 
 ---
 
@@ -2698,6 +2748,10 @@ The claimed compatibility version stays VixDiskLib 8.0.3. The library names
 itself LibreVDDK with this version in its first log line
 (`LibreVDDK <version> (<commit>), independent implementation; …`) and in its client
 identification (`LibreVDDK/<version> (VixDiskLib 8.0.3 compatible) <program>`).
+A Go program built with the Go package (§11.3) has no version stamped by
+the build; the library then takes it from the module version the program
+was built with: `YY.MM.DD` and the tag for a release tag `v0.YY.MDD`, `dev`
+and the commit for a pseudo-version, `dev (unknown)` otherwise.
 
 Names (D-A010). The names the library and its kits use are LibreVDDK's: the
 client identification above, the client name `librevddk` in NFC's connection
@@ -3228,6 +3282,8 @@ That is a separate optimization.
 
 It SHALL NOT replace the requirement that the migration application also work unmodified through the compatibility VixDiskLib binary.
 
+The Go package of §11.3 is that native Go interface (D-A011).
+
 The compatibility test remains valuable precisely because the migration application does not know which implementation is loaded.
 
 ---
@@ -3676,6 +3732,7 @@ revision (§117).
 | D-A008 | 2026-11-28 | `WriteAsync` over NBDSSL and NBD returns after its checks, before anything is sent, and calls back from a library thread, as the reference does; a library thread sends the accepted writes in call order, and requests of several calls are in flight together, up to `OpenVDDK.nbd.write.inFlight` (default 16); reads, Flush and Close wait for every write accepted before them; Flush and Close return the host's refusal over the session error that follows it; HotAdd unchanged (amends D-A002) | §131 |
 | D-A009 | 2026-12-03 | Go programs that use the library through cgo: on Linux, when the start of the library's runtime replaces a SIGURG handler, the library installs one that calls the runtime's handler and then the replaced one; nothing more without an earlier handler; Windows unchanged | §11.2 |
 | D-A010 | 2026-12-08 | LibreVDDK's names, at the OpenVDDK maintainer's request (LibreVDDK issue 4): the Go module `github.com/AltaStor/librevddk`, the administrative program `librevddk-admin` and its archive `librevddk-bundle-…`, the pkg-config module `librevddk` without the `openvddk` copy, the NFC client name `librevddk`, the own log file `librevddk-<user>/librevddk-<pid>.log` (the bundle also takes the old name); the `OpenVDDK.` keys, the `OPENVIX_` variables and the journal directory stay (amends D-0022, D-0029, D-0041, D-A006) | §14, §86, §127, §129 |
+| D-A011 | 2026-12-09 | The Go package (proposed): `librevddk` in `go/`, LibreVDDK's Go interface for programs built without cgo; the rules, codes and messages of the C calls it corresponds to; synchronous `ReadAt` and `WriteAt` from several goroutines, no asynchronous calls; writes switched on outside the program, read-only zero values; process-wide `Init` and `Exit`; version 0, the Go tag `v0.YY.MDD` of each release | §11.3, §86, §108 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks | §35, §50, §98, §109, §122 |

@@ -4,7 +4,9 @@ This guide is for people writing a program that reads VMware virtual disks
 through LibreVDDK, or writes one back: a backup tool, a migration tool, a
 scanner, a restore. It describes
 the library's C interface, which is the VixDiskLib 8 interface that
-existing tools already use, and how LibreVDDK behaves behind it.
+existing tools already use, and how LibreVDDK behaves behind it. Go programs
+also have LibreVDDK's Go package, which follows the C interface (see "Go
+programs" below).
 
 A program written against this interface, as the examples in this kit are,
 runs with LibreVDDK and with VMware's VDDK 8.0.3 alike: the function names,
@@ -163,9 +165,58 @@ definition file `vixDiskLib.def` it is made from (D-A007).
 
 ### Go programs
 
-A Go program uses the library through cgo, as it would use VMware's: include `vixDiskLib.h`, link with
-`-lvixDiskLib` or through pkg-config on Linux, and with `vixDiskLib.lib` on Windows. The C interface is the only
-interface; the library's Go packages are internal.
+A Go program has two ways to the library: LibreVDDK's Go package, which builds the library's code into the program,
+and the C library through cgo, as with VMware's library.
+
+**The Go package** (D-A011) suits a program written for LibreVDDK. It needs no cgo, no C toolchain and no library
+file at run time, and the process has one Go runtime. It needs Go 1.26 or later.
+
+```go
+import librevddk "github.com/AltaStor/librevddk/go"
+```
+
+`go get github.com/AltaStor/librevddk@v0.YY.MDD` takes release `YY.MM.DD`; the month and day are one number
+without a leading zero, so release 27.01.05 is `v0.27.105`. The package's interface may change from one release to
+the next while its version is 0. `go doc github.com/AltaStor/librevddk/go` describes it.
+
+```go
+if err := librevddk.Init(librevddk.Options{ConfigFile: "/etc/myapp/vddk.conf", Log: logf}); err != nil {
+	return err
+}
+defer librevddk.Exit()
+conn, err := librevddk.Connect(librevddk.ConnectParams{
+	Server: "vcenter1", Thumbprint: thumbprint, User: user, Password: password,
+	VM: "vm-123", Snapshot: "snapshot-45", Transports: []librevddk.Transport{librevddk.HotAdd, librevddk.NBDSSL},
+})
+if err != nil {
+	return err
+}
+defer conn.Close()
+disk, err := conn.Open("[datastore1] vm1/vm1.vmdk", 0)
+if err != nil {
+	return err
+}
+defer disk.Close()
+_, err = io.Copy(out, io.NewSectionReader(disk, 0, disk.Size()))
+```
+
+- **The same library.** Each call keeps the rules of the C call it corresponds to (CONTRACT.md §11.3): the same
+  configuration file and environment variables, the same messages, and on failure an error that carries the code a C
+  program gets (`errors.Is(err, librevddk.ErrFileReadOnly)`). This guide's sections on transports, configuration and
+  logs apply as they stand.
+- **Reads and writes** are calls that return when they are done. Call `ReadAt` and `WriteAt` from several goroutines
+  to keep the host busy; there is no `ReadAsync`. Offsets are bytes. A read past the end returns the part inside
+  the disk and `io.EOF`, as `io.ReaderAt` does; a write takes whole sectors of 512 bytes.
+- **Writes** are switched on outside the program, as for a C program (section 12). The zero values read: a disk is
+  opened for writing only with `librevddk.OpenWrite`, on a connection made with `Writable: true`.
+- **Messages** go to `Options.Log`, from the library's goroutines too; without it they go to the library's own log
+  file.
+- **One library in the process.** `Init` and `Exit` are for the process, as `InitEx` and `Exit` are. A program
+  that also loads the C library has two libraries that know nothing of each other.
+
+**Through cgo** a Go program uses the C library as it would use VMware's: include `vixDiskLib.h`, link with
+`-lvixDiskLib` or through pkg-config on Linux, and with `vixDiskLib.lib` on Windows. This suits a program that must
+also run with VMware's library.
 
 - **Two Go runtimes.** The library runs a Go runtime of its own, and both runtimes stop goroutines with SIGURG.
   On Linux the library's runtime starts at the first call into the library, after the program's runtime has

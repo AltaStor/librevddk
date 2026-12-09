@@ -26,6 +26,7 @@ CONTRACT.md §59–§78; the binding list of HotAdd tests is
 | `trace` | builds the call tracer `build/trace/lib64/libvixDiskLib.so.8.0.3`, which records a consumer's calls and forwards them to the library named by `VIXTRACE_REAL`; `ovxtool tracediff` compares two traces (§77) |
 
 | `vet-windows` | the Go code vets for Windows without cgo (D-A007) |
+| `go-package` | the Go package's tests pass with cgo off, and it vets for Windows (§11.3, D-A011) |
 
 `make check` runs all of the above except `fuzz-smoke`, `fuzz` and `repro`. It is the
 gate before every push; there is no hosted CI (D-0010).
