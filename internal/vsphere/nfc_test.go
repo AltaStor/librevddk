@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package vsphere
@@ -54,15 +55,6 @@ func TestNfcTicketNoPermission(t *testing.T) {
 	s = faultSession(t, `<SystemErrorFault xmlns="urn:vim25" xsi:type="SystemError"><reason>boom</reason></SystemErrorFault>`)
 	_, err = s.NfcTicket(context.Background(), "vm-102")
 	if err == nil || errors.Is(err, ErrNoPermission) || !strings.HasPrefix(err.Error(), "NfcGetVmFiles: ") {
-		t.Fatalf("got %v", err)
-	}
-}
-
-// A refused QueryChangedDiskAreas names the missing privilege (D-0035, V1).
-func TestAllocatedAreasNoPermission(t *testing.T) {
-	s := faultSession(t, `<NoPermissionFault xmlns="urn:vim25" xsi:type="NoPermission"><object type="VirtualMachine">vm-102</object><privilegeId>VirtualMachine.Provisioning.DiskRandomRead</privilegeId></NoPermissionFault>`)
-	_, err := s.AllocatedAreas(context.Background(), "vm-102", "", 2000, 1<<30)
-	if !errors.Is(err, ErrNoPermission) || !strings.Contains(err.Error(), "needs VirtualMachine.Provisioning.DiskRandomRead on vm-102") {
 		t.Fatalf("got %v", err)
 	}
 }

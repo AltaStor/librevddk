@@ -356,8 +356,8 @@ never written. Free the list with `VixDiskLib_FreeBlockList`.
   capacity (`allocated-blocks.c` shows how).
 - LibreVDDK asks the disk's ESXi host for the map over every transport, as
   VMware's library does, and returns the same blocks. If the host cannot be
-  asked, it uses vCenter's map of the disk, and without that it reports the
-  whole range as allocated: never less than the disk holds.
+  asked, it reports the whole range as allocated and logs the reason: never
+  less than the disk holds.
 
 ## 7. Disk information and metadata
 

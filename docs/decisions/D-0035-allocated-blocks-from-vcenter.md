@@ -3,7 +3,9 @@
 - Date: 2026-10-07
 - Contract: §35, §98
 - Status: accepted (2026-10-07), with the amendment of §35 in contract
-  0.26; see "Relation to §35". Evidence: HOTADD-0040.
+  0.26; see "Relation to §35". Evidence: HOTADD-0040. *Superseded by
+  D-A012 (2026-12-23): changed block tracking can miss data, so vCenter's
+  map is no longer asked.*
 
 ## Context
 

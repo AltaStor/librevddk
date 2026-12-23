@@ -1,84 +1,94 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package core
 
 import (
 	"reflect"
+	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/vmware/govmomi/simulator"
+	"github.com/vmware/govmomi/vim25/methods"
+	"github.com/vmware/govmomi/vim25/soap"
+	"github.com/vmware/govmomi/vim25/types"
+
+	"github.com/AltaStor/librevddk/internal/transport"
 )
 
 const mib = 2048 // sectors
 
-// The written areas of the HOTADD-0040 test disks: 0–64, 1024–1056,
-// 4096–4224 and 8128–8192 MiB of an 8 GiB disk.
-var qabAreas = []Block{{0, 64 * mib}, {1024 * mib, 32 * mib}, {4096 * mib, 128 * mib}, {8128 * mib, 64 * mib}}
-
-func blocksMiB(bs ...[2]uint64) []Block {
-	out := make([]Block, len(bs))
-	for i, b := range bs {
-		out[i] = Block{Offset: b[0] * mib, Length: b[1] * mib}
-	}
-	return out
+// wrongCBT is a VM whose changed block tracking lost data: vCenter's map of its disk names the first MiB only.
+type wrongCBT struct {
+	*simulator.VirtualMachine
+	asked atomic.Int32
 }
 
-// TestClipToChunks reproduces the reference's answers measured in
-// HOTADD-0040 for chunk sizes 128, 2048, 65536 and 131072 sectors and two
-// start points.
-func TestClipToChunks(t *testing.T) {
-	end := uint64(8192 * mib)
-	cases := []struct {
-		chunk, start uint64
-		want         []Block
+func (vm *wrongCBT) QueryChangedDiskAreas(_ *simulator.Context, req *types.QueryChangedDiskAreas) soap.HasFault {
+	vm.asked.Add(1)
+	return &methods.QueryChangedDiskAreasBody{Res: &types.QueryChangedDiskAreasResponse{Returnval: types.DiskChangeInfo{
+		StartOffset: req.StartOffset, Length: 1 << 40,
+		ChangedArea: []types.DiskChangeExtent{{Start: 0, Length: 1 << 20}},
+	}}}
+}
+
+// Without the host's map every query reports its whole range, cut at the end of the disk. vCenter's map comes from
+// changed block tracking, which can miss data, so it is never asked (D-A012).
+func TestQueryAllocatedWithoutHostMap(t *testing.T) {
+	m := simulator.VPX()
+	p := simParams(t, m)
+	vm := &wrongCBT{VirtualMachine: m.Map().Any("VirtualMachine").(*simulator.VirtualMachine)}
+	m.Map().Put(vm)
+	c := &Connection{params: p}
+	defer c.logout()
+
+	for _, d := range []struct {
+		name  string
+		disk  *Disk
+		lines int // the reason is logged once per handle, by the query that met the failure
 	}{
-		{128, 0, blocksMiB([2]uint64{0, 64}, [2]uint64{1024, 32}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{128, 1032 * mib, blocksMiB([2]uint64{1032, 24}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{2048, 0, blocksMiB([2]uint64{0, 64}, [2]uint64{1024, 32}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{2048, 1032 * mib, blocksMiB([2]uint64{1032, 24}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{65536, 0, blocksMiB([2]uint64{0, 64}, [2]uint64{1024, 32}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{65536, 1024 * mib, blocksMiB([2]uint64{1024, 32}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{131072, 0, blocksMiB([2]uint64{0, 64}, [2]uint64{1024, 64}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-		{131072, 1024 * mib, blocksMiB([2]uint64{1024, 64}, [2]uint64{4096, 128}, [2]uint64{8128, 64})},
-	}
-	for _, c := range cases {
-		if got := clipToChunks(qabAreas, c.start, end, c.chunk); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("chunk %d start %d MiB: got %v, want %v", c.chunk, c.start/mib, got, c.want)
-		}
-	}
-}
+		{"HotAdd, no NFC ticket", &Disk{mode: transport.HotAdd}, 1},
+		{"NBDSSL, a query failed before", &Disk{mode: transport.NBDSSL, nbd: &nbdDisk{}, alloc: allocation{nfcOff: true}}, 0},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			d.disk.conn, d.disk.vm, d.disk.path, d.disk.sectors = c, vm.Self.Value, "[ds] t/t.vmdk", 100*mib+8
+			h, err := disks.Add(d.disk)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer disks.Remove(h)
+			logged := captureLevels(t)
 
-func TestClipToChunksEdges(t *testing.T) {
-	// The whole disk in use (NFS): one block for any range, clipped to the
-	// disk's end like the reference (HOTADD-0002).
-	whole := []Block{{0, 16 * mib}}
-	if got := clipToChunks(whole, 16*mib-128, 16*mib, 128); !reflect.DeepEqual(got, []Block{{16*mib - 128, 128}}) {
-		t.Errorf("range crossing the end: %v", got)
-	}
-	if got := clipToChunks(whole, 0, 16*mib, 128); !reflect.DeepEqual(got, whole) {
-		t.Errorf("whole disk: %v", got)
-	}
-	// Nothing in use in the range.
-	if got := clipToChunks(qabAreas, 2048*mib, 3072*mib, 128); len(got) != 0 {
-		t.Errorf("empty range: %v", got)
-	}
-	// Two areas that the chunk rounding joins: 0–1 MiB and 3–4 MiB with a
-	// 4 MiB chunk become one block 0–4 MiB.
-	near := []Block{{0, mib}, {3 * mib, mib}}
-	if got := clipToChunks(near, 0, 16*mib, 4*mib); !reflect.DeepEqual(got, []Block{{0, 4 * mib}}) {
-		t.Errorf("joined by rounding: %v", got)
-	}
-	// An area that is not sector-aligned in bytes is widened to whole
-	// sectors by the caller; here: unaligned to the chunk only.
-	odd := []Block{{100, 10}}
-	if got := clipToChunks(odd, 0, 16*mib, 128); !reflect.DeepEqual(got, []Block{{0, 128}}) {
-		t.Errorf("unaligned area: %v", got)
-	}
-}
-
-func TestMergeBlocks(t *testing.T) {
-	got := mergeBlocks([]Block{{100, 10}, {0, 50}, {50, 10}, {105, 20}, {200, 1}})
-	want := []Block{{0, 60}, {100, 25}, {200, 1}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+			for _, q := range []struct {
+				name                string
+				start, count, chunk uint64
+				want                []Block
+			}{
+				{"from the start", 0, 64 * mib, 128, []Block{{0, 64 * mib}}},
+				{"past the area vCenter names", 32 * mib, 32 * mib, mib, []Block{{32 * mib, 32 * mib}}},
+				{"across the end of the disk", 64 * mib, 64 * mib, mib, []Block{{64 * mib, 36*mib + 8}}},
+				{"after the end of the disk", 128 * mib, mib, mib, nil},
+			} {
+				got, err := QueryAllocated(h, q.start, q.count, q.chunk)
+				if err != nil || !reflect.DeepEqual(got, q.want) {
+					t.Errorf("%s: got %v, %v; want %v", q.name, got, err, q.want)
+				}
+			}
+			if n := vm.asked.Load(); n != 0 {
+				t.Errorf("vCenter's changed-block map was asked for %d time(s)", n)
+			}
+			lines := 0
+			for _, l := range *logged {
+				if strings.Contains(l.text, "the ESXi host's allocation map is not available over NFC (") &&
+					strings.HasSuffix(l.text, "); every range is reported as allocated") {
+					lines++
+				}
+			}
+			if lines != d.lines {
+				t.Errorf("%d lines give the reason, want %d: %v", lines, d.lines, *logged)
+			}
+		})
 	}
 }

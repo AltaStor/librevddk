@@ -138,14 +138,8 @@ type Disk struct {
 	// managed object ID and the disk path), for the metadata calls.
 	ds, dpath string
 	md        metadata
-	// vm, snapshot, devKey and top locate the disk for vCenter's allocation
-	// map (D-0035): the source VM, the snapshot (empty: the current state
-	// of a powered-off VM), the disk's device key and whether the path is
-	// the snapshot point's own file.
-	vm, snapshot string
-	devKey       int32
-	top          bool
-	alloc        allocation
+	vm        string // the source VM, for the allocation query's NFC ticket
+	alloc     allocation
 	// writeMode is the I/O mode of the first write call on the handle
 	// (0 none, 1 synchronous, 2 asynchronous); a later write in the other
 	// mode is refused as the reference refuses it (A15).
@@ -755,8 +749,7 @@ func openHotAdd(ctx context.Context, c *Connection, sess *vsphere.Session, det v
 		return nil, err
 	}
 	return &Disk{conn: c, mode: transport.HotAdd, path: path, att: att, sectors: uint64(det.CapacityBytes / 512), info: info, ds: det.Datastore, dpath: det.Path,
-		vm: det.VM, snapshot: det.Snapshot, devKey: det.Key, top: det.Top,
-		readOnly: !att.Writable(), opened: time.Now(), stats: readStats{nextMark: progressStep}}, nil
+		vm: det.VM, readOnly: !att.Writable(), opened: time.Now(), stats: readStats{nextMark: progressStep}}, nil
 }
 
 // infoFrom builds GetInfo for a HotAdd open from the disk's descriptors
@@ -1137,10 +1130,8 @@ type Block struct{ Offset, Length uint64 }
 // QueryAllocated implements VixDiskLib_QueryAllocatedBlocks with the
 // reference's argument rules (HOTADD-0002). HotAdd asks the disk's host
 // over NFC, as the reference does (D-0036, NET-0002). When that is not
-// possible it answers from vCenter's allocation map (D-0035, HOTADD-0040),
-// rounded to chunks as the reference rounds them; without a map the
-// requested range, clipped to the disk, is reported as allocated: never
-// under-reporting data.
+// possible the requested range, clipped to the disk, is reported as
+// allocated: never under-reporting data (D-A012).
 func QueryAllocated(h uint64, start, count, chunk uint64) ([]Block, error) {
 	d, err := getDisk(h, "QueryAllocatedBlocks")
 	if err != nil {
@@ -1165,16 +1156,6 @@ func QueryAllocated(h uint64, start, count, chunk uint64) ([]Block, error) {
 			n += b.Length
 		}
 		logx.QueryAllocatedBlocks.Infof("%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use (the ESXi host's map over NFC)",
-			d.path, start, count, chunk, len(bs), n)
-		return bs, nil
-	}
-	if areas, ok := d.allocated(); ok {
-		bs := clipToChunks(areas, start, end, chunk)
-		var n uint64
-		for _, b := range bs {
-			n += b.Length
-		}
-		logx.QueryAllocatedBlocks.Infof("%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use",
 			d.path, start, count, chunk, len(bs), n)
 		return bs, nil
 	}

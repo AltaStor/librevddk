@@ -6,6 +6,37 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+### Fixes
+
+- **`QueryAllocatedBlocks` no longer depends on changed block tracking**
+  (D-A012, OpenVDDK issue 14). When the library could not get a disk's
+  allocation map from the ESXi host over NFC, it answered from vCenter's
+  map, which comes from changed block tracking (CBT). Some ESXi builds
+  have CBT errors that leave changed areas out (for example Broadcom
+  KB 313038, ESXi 8.0 U2). For such a disk the call could report fewer
+  areas than the disk holds, without an error, and a program that copies
+  only the allocated areas skipped data. The call now reports the whole
+  range when the host's map is not available: such a copy reads more and
+  is complete.
+  - **Affected:** every version up to 26.12.09, only where the host could
+    not be asked over NFC (over HotAdd mostly a worker without a route to
+    the host's port 902, or a role without "Allow virtual machine
+    download"), CBT was on and its data was wrong.
+  - **To check earlier copies,** search the logs for `the ESXi host's
+    allocation map is not available over NFC`, followed by `using vCenter's
+    map`. Without that line a copy is not affected.
+- The log line that gives the reason now ends with `every range is reported
+  as allocated`. The lines about vCenter's allocation map are gone.
+- The privilege "Virtual machine > Provisioning > Allow read-only disk
+  access" is no longer used for `QueryAllocatedBlocks`.
+
+### Documentation
+
+- Contract 26.12.23: §35. The runtime kit's README, KNOWN-DIFFERENCES.md,
+  the developer guide and MESSAGES.md describe the new answer.
+
 ## v26.12.09
 
 A Go package for Go programs (D-A011): a Go program imports

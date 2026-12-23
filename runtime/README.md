@@ -70,8 +70,8 @@ Check the kit before use: `sha256sum -c SHA256SUMS`.
   error texts and connection parameters.
 - `QueryAllocatedBlocks` asks the ESXi host over NFC, as VMware's library
   does, and gives the same answer: on VMFS only the areas in use, on NFS the
-  whole disk. When the host cannot be reached it answers from vCenter's map
-  (see `KNOWN-DIFFERENCES`).
+  whole disk. When the host cannot be reached it reports the whole range as
+  allocated (see `KNOWN-DIFFERENCES`).
 - vSphere 6.7 Update 3, 7.0.3, 8.0.3 and 9.1.1, and ESXi 7.0 GA over NBDSSL
   and NBD (verified on a user's host with 0.7.5); Linux x86-64 with
   glibc 2.28 or newer. The
@@ -383,9 +383,9 @@ For HotAdd the reader runs inside a VM in vSphere (the "worker" or
 9. **Network.** HTTPS (443) to vCenter, and TCP 902 to the ESXi host that
    runs the source VM (or to the host's vSphere Backup NFC address when one
    is set) for `QueryAllocatedBlocks`, as VMware's library uses it. Without
-   port 902 the library answers that call from vCenter's map (see
-   KNOWN-DIFFERENCES.md). The disk data stays on the ESXi host's storage
-   path.
+   port 902 the library reports every range as allocated, so a copier that
+   skips unallocated blocks reads the whole disk (see KNOWN-DIFFERENCES.md).
+   The disk data stays on the ESXi host's storage path.
 
 ## Requirements for NBDSSL and NBD
 
@@ -432,8 +432,8 @@ one.
 For HotAdd:
 
 These privileges are enough; each was tested on its own by removing it
-from a role that held only these, and the two Provisioning privileges by
-adding each to such a role (vSphere 7.0.3). Assign the role to the
+from a role that held only these, and the Provisioning privilege by adding
+it to such a role (vSphere 7.0.3). Assign the role to the
 library's user at the vCenter root, propagating to children:
 
 | Privilege | Used for | Without it |
@@ -445,8 +445,7 @@ library's user at the vCenter root, propagating to children:
 | Global > Disable methods | `PrepareForAccess` | it fails with 3014 |
 | Global > Enable methods | `EndAccess` | it fails with 3014 and the source VM stays protected from relocation until `EndAccess` succeeds |
 | Virtual machine > Change configuration > Advanced configuration | on a worker without disk IDs: setting `disk.EnableUUID` and `disk.AllowDupUUID` before the first attach; after a crash: clearing a redo-log setting ESXi left on the worker (not seen in our tests) | not needed in our tests on a worker with disk IDs |
-| Virtual machine > Provisioning > Allow virtual machine download | `QueryAllocatedBlocks`: the one-time NFC ticket for asking the ESXi host which areas of the disk are in use, as VMware's library asks | the call answers from vCenter's map (next row); the log names the privilege |
-| Virtual machine > Provisioning > Allow read-only disk access | `QueryAllocatedBlocks` when the host cannot be asked: vCenter's map of the areas in use (it needs changed block tracking on the disk) | without this and the previous privilege, every range is reported as allocated, so a copier that skips unallocated blocks reads the whole disk; the log names the privilege |
+| Virtual machine > Provisioning > Allow virtual machine download | `QueryAllocatedBlocks`: the one-time NFC ticket for asking the ESXi host which areas of the disk are in use, as VMware's library asks | every range is reported as allocated, so a copier that skips unallocated blocks reads the whole disk; the log names the privilege |
 
 `Add or remove device` is not needed. VMware's library needs more than
 this list: with exactly this role it could not attach the disk.

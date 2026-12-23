@@ -333,8 +333,7 @@ func openNBD(ctx context.Context, c *Connection, sess *vsphere.Session, det vsph
 		logx.OpenEx.NFC().Infof("%s: reads spread over %d NFC sessions", path, len(conns))
 	}
 	return &Disk{conn: c, mode: mode, path: path, nbd: nd, sectors: uint64(det.CapacityBytes / 512), info: info, ds: det.Datastore, dpath: det.Path,
-		vm: det.VM, snapshot: det.Snapshot, devKey: det.Key, top: det.Top,
-		readOnly: !writable, opened: time.Now(), stats: readStats{nextMark: progressStep}}, nil
+		vm: det.VM, readOnly: !writable, opened: time.Now(), stats: readStats{nextMark: progressStep}}, nil
 }
 
 // nbdStreamEncrypted reports whether the NFC stream of a disk opened over

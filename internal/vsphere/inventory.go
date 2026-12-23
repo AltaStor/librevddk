@@ -30,8 +30,7 @@ type DiskDetails struct {
 	hotadd.SourceDisk
 	Links int // 1 for a base disk, plus one per parent
 	// Top: the path named is the disk's own file at that point (the
-	// snapshot point), not a file below it; vCenter's allocation map
-	// describes that file with its parents (D-0035).
+	// snapshot point), not a file below it; only that file may be written.
 	Top bool
 }
 

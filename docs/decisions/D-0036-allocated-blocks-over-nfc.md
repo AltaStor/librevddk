@@ -3,6 +3,8 @@
 - Date: 2026-10-08
 - Contract: §35 (amended in 0.27), §50, §98, §109, §122
 - Status: accepted (2026-10-07). Evidence: NET-0002, HOTADD-0040.
+  *Amended by D-A012 (2026-12-23): when NFC fails, the range is reported as
+  allocated; vCenter's map is no longer a fallback (point 3).*
 
 ## Context
 

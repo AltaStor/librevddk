@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.09  
+**LibreVDDK Document version:** 26.12.23  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -259,6 +259,10 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   the rules of the C calls it corresponds to, synchronous reads and
   writes, writes switched on outside the program, and the Go tag
   `v0.YY.MDD` of each release; `make go-package` (§11.3, §86, §108).
+- LibreVDDK 26.12.23 — `QueryAllocatedBlocks` never answers from changed
+  block tracking (D-A012, proposed): when the disk's host cannot be asked
+  over NFC, the requested range is reported as allocated; vCenter's map is
+  no longer a fallback (§35).
 
 ---
 
@@ -1503,14 +1507,15 @@ NBD
 
 `VixDiskLib_QueryAllocatedBlocks` SHALL be treated as a distinct compatibility feature.
 
-It SHALL NOT be implemented merely as an alias for CBT: changed-block data
-(areas changed since an earlier change ID) SHALL NOT be used to answer it.
-Over HotAdd, allocation SHALL be taken from the disk's host over NFC, as
-the reference does, and SHALL equal the reference's answer (D-0036,
-NET-0002). When the host cannot be asked, allocation MAY be taken from
-vCenter's map of a disk's areas in use (`QueryChangedDiskAreas` with change
-ID `*`, D-0035); without either, the requested range SHALL be reported as
-allocated, never less than the disk holds.
+It SHALL NOT be implemented merely as an alias for CBT: data from changed
+block tracking SHALL NOT be used to answer it, neither the areas changed
+since an earlier change ID nor vCenter's map of a disk's areas in use
+(`QueryChangedDiskAreas` with change ID `*`), because the tracking can miss
+data (D-A012).
+Allocation SHALL be taken from the disk's host over NFC, as the reference
+does, and SHALL equal the reference's answer (D-0036, NET-0002). When the
+host cannot be asked, the requested range SHALL be reported as allocated,
+never less than the disk holds.
 
 Its purpose is to expose allocation/sparsity information about an opened virtual disk according to VixDiskLib semantics.
 
@@ -3733,10 +3738,11 @@ revision (§117).
 | D-A009 | 2026-12-03 | Go programs that use the library through cgo: on Linux, when the start of the library's runtime replaces a SIGURG handler, the library installs one that calls the runtime's handler and then the replaced one; nothing more without an earlier handler; Windows unchanged | §11.2 |
 | D-A010 | 2026-12-08 | LibreVDDK's names, at the OpenVDDK maintainer's request (LibreVDDK issue 4): the Go module `github.com/AltaStor/librevddk`, the administrative program `librevddk-admin` and its archive `librevddk-bundle-…`, the pkg-config module `librevddk` without the `openvddk` copy, the NFC client name `librevddk`, the own log file `librevddk-<user>/librevddk-<pid>.log` (the bundle also takes the old name); the `OpenVDDK.` keys, the `OPENVIX_` variables and the journal directory stay (amends D-0022, D-0029, D-0041, D-A006) | §14, §86, §127, §129 |
 | D-A011 | 2026-12-09 | The Go package: `librevddk` in `go/`, LibreVDDK's Go interface for programs built without cgo; the rules, codes and messages of the C calls it corresponds to; synchronous `ReadAt` and `WriteAt` from several goroutines, no asynchronous calls; writes switched on outside the program, read-only zero values; process-wide `Init` and `Exit`; version 0, the Go tag `v0.YY.MDD` of each release | §11.3, §86, §108 |
+| D-A012 | 2026-12-23 | QueryAllocatedBlocks never answers from changed block tracking, which can miss data (OpenVDDK issue 14): the ESXi host's map over NFC, else the whole range, over every transport; vCenter's map is no longer asked (supersedes D-0035, amends D-0036) | §35 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
-| D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks | §35, §50, §98, §109, §122 |
-| D-0035 | 2026-10-07 | QueryAllocatedBlocks over HotAdd answers from vCenter's allocation map (QueryChangedDiskAreas with change ID "*"), cut to the range and widened to whole chunks as the reference does; without a map the range is reported as allocated | §35, §98 |
+| D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks (amended by D-A012: the whole range only) | §35, §50, §98, §109, §122 |
+| D-0035 | 2026-10-07 | QueryAllocatedBlocks over HotAdd answers from vCenter's allocation map (QueryChangedDiskAreas with change ID "*"), cut to the range and widened to whole chunks as the reference does; without a map the range is reported as allocated (superseded by D-A012) | §35, §98 |
 | D-0034 | 2026-10-06 | GetMetadataKeys and ReadMetadata are implemented as the reference answers them: the union of the chain's ddb entries (the snapshot point's first), disksignature from an MBR's first sector, its buffer and error rules | §36, §47, §98 |
 | D-0033 | 2026-10-06 | A VM without disks of its own is accepted as the worker when all its network adapters are present in the guest (live-ISO workers); a VM with neither disks nor adapters is still refused | §126.4, §127.2 |
 | D-0032 | 2026-10-05 | A vCenter NoPermission refusal names the missing privilege; Open answers 13, PrepareForAccess and EndAccess 3014, as the reference; a 404 or 401 for a descriptor is checked against Datastore.Browse and Datastore.FileManagement | §40, §126.9, §127.2 |

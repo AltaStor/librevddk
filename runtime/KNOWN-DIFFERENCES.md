@@ -65,14 +65,12 @@ writes with VMware's VDDK 9.1 (see "Writing").
   does, and gives the same answer: on VMFS the areas in use, on NFS the
   whole disk. This needs the worker to reach the host's port 902 (or the
   host's vSphere Backup NFC address) and the privilege "Allow virtual
-  machine download" (README.md). When either is missing, LibreVDDK answers
-  from vCenter's map of areas in use, which needs changed block tracking
-  and "Allow read-only disk access", and can
-  differ from the host's map: larger after snapshot consolidation or
-  deletions in the guest, or on a clone that inherited tracking (the whole
-  disk); smaller only by the never-written rest of 1 MiB VMFS blocks, which
-  reads as zeros. Without that map the whole range is reported. A copier
-  that skips unallocated blocks then reads more; the data is the same.
+  machine download" (README.md). When either is missing, VMware's library
+  fails the call, and LibreVDDK reports the whole range as allocated and
+  logs the reason. A copier that skips unallocated blocks then reads more;
+  the data is the same. Up to 26.12.09 LibreVDDK answered from vCenter's
+  map instead, which comes from changed block tracking and can miss data
+  (D-A012).
 - **Writes are off unless switched on.** VMware's library writes whenever
   a disk is opened without `VIXDISKLIB_FLAG_OPEN_READ_ONLY`. LibreVDDK
   writes only once `OpenVDDK.hotadd.write` or `OpenVDDK.nbd.write` is
