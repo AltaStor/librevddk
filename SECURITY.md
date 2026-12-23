@@ -168,9 +168,10 @@ with the findings and what was done about each:
   replies, and the session that receives them, also with several writes in
   flight (26.11.28).
 
-Not covered by the review of the write path: the minimal vCenter
-privileges for writes, and writes on vSphere other than 8.0.3 or on
-datastores other than VMFS. What ESXi does with a multi-writer disk that a
+Not covered by the review of the write path: writes on vSphere other than
+8.0.3 or on datastores other than VMFS. The minimal vCenter privileges for
+writes were measured after it (HOTADD-A009; `runtime/README.md`, "vCenter
+privileges"). What ESXi does with a multi-writer disk that a
 running VM also uses was not observed; since 26.11.28 the library refuses
 such a disk itself (finding 1). Writes in flight together and the
 asynchronous `WriteAsync` of 26.11.28 (D-A008) came after the review.

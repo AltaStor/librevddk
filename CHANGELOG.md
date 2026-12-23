@@ -34,6 +34,11 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 
 ### Documentation
 
+- **The vCenter privileges a write needs** (HOTADD-A009). They are now
+  measured with a role that holds nothing else, and listed in the runtime
+  kit's README. NBDSSL and NBD: Browse datastore, Low level file operations
+  and Allow disk access. HotAdd: the same privileges as for reads. VMware's
+  library needs other lists; KNOWN-DIFFERENCES compares them.
 - Contract 26.12.23: §35. The runtime kit's README, KNOWN-DIFFERENCES.md,
   the developer guide and MESSAGES.md describe the new answer.
 

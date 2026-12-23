@@ -90,8 +90,10 @@ tests (§120).
 | NW8 | A backup application's restore over NBDSSL and NBD: AltaStor Backup & Replication v26.11, from a machine outside vSphere | the candidate only: a backup taken afterwards gives the image that was restored | NBD-A003 |
 | NW9 | nbdkit's VDDK plugin writing with `nbdcopy` over NBDSSL, through both libraries | the same data and, with 16 requests in flight, the same rate; both libraries' `WriteAsync` return at once (13 to 33 µs) and take every call nbdkit's 16 threads give them | NBD-A005 |
 
-Still to test: the privilege of the write ticket with a minimal role (FS2
-of HOTADD-QUALIFICATION), writes on NFS datastores and on vSphere 6.7, 7.0
+The privilege of the write ticket, `VirtualMachine.Provisioning.DiskRandomAccess`,
+was found with a minimal role (FS2 of HOTADD-QUALIFICATION, HOTADD-A009).
+
+Still to test: writes on NFS datastores and on vSphere 6.7, 7.0
 and 9.1, and the runs of NBD-A001 with a build from the EL8 container
 (NBD-A002 already used one).
 

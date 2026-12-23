@@ -185,6 +185,7 @@ tests (CONTRACT.md §120). Reference VMware VDDK 9.1.
 | HW8 | A/B: the same image written by both libraries to identical targets, over HotAdd and NBDSSL | §4, §37 | the same bytes, the same space, the same descriptor change; a write over HotAdd ends the disk's change tracking with either library | HOTADD-A004 |
 | HW9 | A kill at every fault point of a HotAdd write, then Cleanup and the residue check | §71, §103, §126.10 | every point recovered: detached, record removed, the warning that the content is undefined, no residue | HOTADD-A006 |
 | FS1 | The file-layout size of a thin flat disk and an SE sparse delta against the datastore browser, before and after writes | §126.13 | equal after `RefreshStorageInfo`, stale without it; a delta's metadata added about 11 % | HOTADD-A005 |
+| FS2 | The storage refresh and the reads of the file layout and the free space with the minimal role of the HotAdd guide; the privilege each needs, and the privilege of the write ticket over NBDSSL and NBD | §127.2, §126.13 | a HotAdd write needs the privileges of a HotAdd read, and the free-space check no further one; the write ticket needs `VirtualMachine.Provisioning.DiskRandomAccess`; each missing privilege is named in the log | HOTADD-A009 |
 | FS3 | The free-space check on a small datastore: a write that cannot fit, one that fits, a delta, `warn` and `off` | §73, §126.13 | refused with 8, or moved to NBDSSL when listed with its switch on; what fits runs to the end; `warn` and `off` as decided | HOTADD-A008 |
 
 Unit tests cover the switch, the refusals, the journal fields and their
@@ -246,7 +247,6 @@ of a writable record.
 | HW1b | HW1 on NFS v3 and NFS 4.1: the attach refused while the target runs, and its power-on refused while attached | §37, §126.13 |
 | HW5b | HW5 with the candidate: the device set offline and removed under buffered and unbuffered writes; the codes, the detach at Close | §38, §73, §126.13 |
 | HW7b | A worker whose `mdadm` assembles arrays automatically: a check like the LVM one, or the documented setting, needs a decision | §126.8 |
-| FS2 | The storage refresh and the reads of the file layout and the free space with the minimal role of the HotAdd guide; the privilege each needs, and the privilege of the write ticket over NBDSSL and NBD | §127.2, §126.13 |
 | HW10 | The write rows with a build from the EL8 container (HOTADD-A002 and HOTADD-A008 used a library built on the development host; HOTADD-A004, -A006 and -A007 used container builds) | §82 |
 
 ## Phases to close HotAdd

@@ -422,8 +422,8 @@ For HotAdd the reader runs inside a VM in vSphere (the "worker" or
 
 ### vCenter privileges
 
-NBDSSL and NBD use three of the privileges below: Browse datastore and Low
-level file operations (the disk's descriptors) and Allow virtual machine
+Reads over NBDSSL and NBD use three of the privileges below: Browse datastore
+and Low level file operations (the disk's descriptors) and Allow virtual machine
 download (the one-time NFC ticket for the disk itself; without it `Open`
 fails with 13 and names the privilege). These follow from the calls the
 library makes; unlike the HotAdd list, they have not yet been tested one by
@@ -431,10 +431,11 @@ one.
 
 For HotAdd:
 
-These privileges are enough; each was tested on its own by removing it
-from a role that held only these, and the Provisioning privilege by adding
-it to such a role (vSphere 7.0.3). Assign the role to the
-library's user at the vCenter root, propagating to children:
+These privileges are enough for reads, and for writes as listed further
+down; each was tested on its own by removing it from a role that held only
+these, and the Provisioning privilege by adding it to such a role (vSphere
+7.0.3). Assign the role to the library's user at the vCenter root,
+propagating to children:
 
 | Privilege | Used for | Without it |
 |---|---|---|
@@ -453,16 +454,30 @@ this list: with exactly this role it could not attach the disk.
 Creating and removing the snapshot is the application's job, not the
 library's.
 
-For writes, not yet tested privilege by privilege:
+For writes, these privileges are enough and each is needed. They were tested
+with a user that held only them, then with each one removed (vSphere 8.0.3,
+VMFS):
 
-- **NBDSSL and NBD** ask vCenter (or the ESXi host) for the write ticket
-  with `NfcRandomAccessOpenDisk`, as VMware's library does. The privilege it
-  needs has not been checked with a minimal role; when it is missing,
-  `Open` fails and the log names the privilege vCenter reports.
-- **HotAdd** attaches and detaches as for reads. Its free-space check also
-  asks vCenter to refresh the VM's storage information and the datastore's
-  free space; when a refresh is refused, the check uses vCenter's cached
-  value and the log says so.
+| Writes over | Privileges |
+|---|---|
+| NBDSSL and NBD | Datastore > Browse datastore; Datastore > Low level file operations; Virtual machine > Provisioning > Allow disk access (`VirtualMachine.Provisioning.DiskRandomAccess`) |
+| HotAdd | Datastore > Browse datastore; Datastore > Low level file operations; Virtual machine > Change configuration > Add existing disk; Virtual machine > Change configuration > Remove disk |
+
+- **NBDSSL and NBD.** Allow disk access is for the write ticket. Without it
+  `Open` fails with 13 and names the privilege. Allow virtual machine
+  download, which reads need, is not needed on a disk open for writing, not
+  even for `QueryAllocatedBlocks`.
+- **HotAdd** needs what it needs for reads. A program that calls
+  `PrepareForAccess` and `EndAccess` also needs Disable methods and Enable
+  methods. A worker without disk IDs also needs Advanced configuration (the
+  table above): HotAdd cannot write without them. The free-space check needs
+  no further privilege.
+- **A list of transports.** A write that may move on from HotAdd to NBDSSL
+  or NBD needs both rows of the table.
+- **A role made for VMware's library** may lack the two Datastore
+  privileges: VMware's VDDK 9.1 wrote without them, and LibreVDDK needs
+  them. The other way round, VMware's library needs Allow disk access for
+  HotAdd as well (see `KNOWN-DIFFERENCES`).
 
 ## Configuration
 

@@ -25,7 +25,8 @@ This review changed nothing.
 - The write switch is a safety interlock, not an access control. It keeps a program that opens disks writable by
   default from writing after an upgrade of the library, but any program can turn writes on, since it chooses the file
   it passes to `InitEx` and the environment it starts in. Who may write a disk is decided by the vCenter account's
-  privileges, which have not yet been checked with a minimal role for writes (the runtime kit's README says so).
+  privileges, which had not been checked with a minimal role for writes at the time of this review. They were measured
+  on 2026-12-24 (HOTADD-A009), and the runtime kit's README lists them.
 - A write over NBD carries the data in clear text: on the network it can be read and changed. The ticket is still
   presented inside pinned TLS, and every write open over NBD logs a warning. A write never moves from NBDSSL to NBD.
 - The attachment lock is released after the device was verified and before it is opened for writing. The open
@@ -116,5 +117,5 @@ This review changed nothing.
 
 - ESXi's behaviour for the cases of finding 1 (a multi-writer disk shared with a running VM) and for a VM powered on
   during a write: not tested in the lab. Since 26.11.28 the library refuses the multi-writer disk itself.
-- The minimal vCenter privileges for writes.
+- The minimal vCenter privileges for writes. Measured on 2026-12-24 (HOTADD-A009).
 - Writes on vSphere other than 8.0.3, and on datastores other than VMFS.

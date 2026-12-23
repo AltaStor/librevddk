@@ -349,7 +349,7 @@ apart from HotAdd and what follows.
 ## Writing
 
 Compared with VMware's VDDK 9.1 on the same disks (HOTADD-A001 to
-HOTADD-A008, NET-A001 to NET-A003, NBD-A001, NBD-A002). The switch and the
+HOTADD-A009, NET-A001 to NET-A003, NBD-A001, NBD-A002). The switch and the
 disks that may be written are under "Scope" above. Both libraries wrote the
 same bytes and allocated the same space (HOTADD-A004).
 
@@ -365,6 +365,17 @@ same bytes and allocated the same space (HOTADD-A004).
   writes. A HotAdd write needs the disk to be identified by its disk ID and
   always needs the worker's LVM restricted, unless LVM is not installed
   (`README.md`, "Writing").
+- **vCenter privileges for writes** (HOTADD-A009). A role made for one
+  library may not be enough for the other:
+  - LibreVDDK needs Browse datastore and Low level file operations over
+    every transport; VMware's library wrote without them.
+  - Over HotAdd, VMware's library also needs Allow disk access, because it
+    asks for the NFC write ticket before the attach; LibreVDDK does not.
+  - Without Allow disk access, `Open` over NBDSSL answers 13 with LibreVDDK
+    and 1 with VMware's library.
+  - Without Remove disk, the disk stays attached to the worker with both
+    libraries. LibreVDDK's `Close` fails and names the privilege; VMware's
+    `Close` returned 0.
 - **`Close` flushes.** VMware's library syncs only at `Flush`; at `Close`
   it does not. LibreVDDK flushes at `Close` as well (`fdatasync` over HotAdd,
   the flush message over NBDSSL and NBD), and `Close` returns an error when

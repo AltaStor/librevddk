@@ -86,6 +86,7 @@ it. Performance figures are not published.
 | [HOTADD-A006](HOTADD-A006-kill-points-during-a-write.md) | A kill at every fault point of a HotAdd write, and recovery (HW9) |
 | [HOTADD-A007](HOTADD-A007-lvm-and-md-images.md) | Images with LVM and MD signatures written over HotAdd (HW7) |
 | [HOTADD-A008](HOTADD-A008-free-space-check.md) | The free-space check before a HotAdd write (D-A004, FS3) |
+| [HOTADD-A009](HOTADD-A009-write-privileges.md) | The vCenter privileges a write needs over HotAdd, NBDSSL and NBD, with both libraries (D-A004, FS2) |
 | [LOG-0001](LOG-0001-external-messages.md) | External messages of the reference and the candidate in the HotAdd workflows |
 | [NBD-0001](NBD-0001-first-reads.md) | First NBD and NBDSSL reads against the reference |
 | [NBD-0002](NBD-0002-async-faults-consumers.md) | Asynchronous reads, network faults and real consumers over NBD and NBDSSL |

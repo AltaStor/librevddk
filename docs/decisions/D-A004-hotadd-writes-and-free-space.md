@@ -4,10 +4,9 @@
 - Contract: §37, §38, §126.13
 - Status: accepted (2026-11-24, contract 26.11.24). Amends D-A003 for write
   opens over HotAdd of disks that can grow. It does not change NBDSSL and
-  NBD (D-A002), where a full datastore is reported as an error. FS1 and
-  FS3 below are done; FS2 (the privileges) is open, because creating a
-  test role in vCenter was not possible from the test session.
-- Evidence: HOTADD-A003 (HW6), NET-A002.
+  NBD (D-A002), where a full datastore is reported as an error. FS1 to
+  FS3 below are done; FS2 (the privileges) was done on 2026-12-24.
+- Evidence: HOTADD-A003 (HW6), NET-A002, HOTADD-A009 (FS2).
 
 ## Context
 
@@ -102,7 +101,7 @@ write that the datastore cannot hold, and say so.
 | Row | What is checked |
 |---|---|
 | FS1 | The file-layout size of a thin flat disk and of an SE sparse delta, against the space the datastore browser reports, before and after writes. Done (HOTADD-A005): equal after `RefreshStorageInfo`, stale without it; a delta's metadata added about 11 % |
-| FS2 | The storage refresh and the reads of the layout and the free space with the minimal role of the HotAdd guide; the privilege each needs. Open: a test role could not be created from the test session |
+| FS2 | The storage refresh and the reads of the layout and the free space with the minimal role of the HotAdd guide; the privilege each needs. Done (HOTADD-A009): neither refresh was refused with only the privileges of a HotAdd read |
 | FS3 | On a small datastore: a write open that cannot fit is refused (8) or moved to NBDSSL, and one that fits runs to completion with the datastore not full. Done (HOTADD-A008), also for deltas, `warn` and `off` |
 
 ## Consequences
