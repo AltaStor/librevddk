@@ -6,7 +6,19 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## Unreleased
+## v26.12.24
+
+A fix for programs that copy only the allocated areas of a disk (D-A012):
+when the library could not ask the ESXi host which areas are in use, it
+relied on changed block tracking, and with wrong tracking data such
+a program could skip data without an error. An update is recommended for
+everyone who uses `QueryAllocatedBlocks`, or `Disk.Allocated` of the Go
+package; "Affected" below says which earlier copies to check. Where the
+host cannot be asked, such a program now copies the whole disk and takes
+longer; the log gives the reason. The runtime kit's README now also lists
+the vCenter privileges a write needs. The exported interface (ABI), the
+headers, the configuration keys and every default are unchanged. The Go
+version of this release is `v0.26.1224`.
 
 ### Fixes
 

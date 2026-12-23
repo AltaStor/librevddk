@@ -260,7 +260,7 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   writes, writes switched on outside the program, and the Go tag
   `v0.YY.MDD` of each release; `make go-package` (§11.3, §86, §108).
 - LibreVDDK 26.12.23 — `QueryAllocatedBlocks` never answers from changed
-  block tracking (D-A012, proposed): when the disk's host cannot be asked
+  block tracking (D-A012): when the disk's host cannot be asked
   over NFC, the requested range is reported as allocated; vCenter's map is
   no longer a fallback (§35).
 

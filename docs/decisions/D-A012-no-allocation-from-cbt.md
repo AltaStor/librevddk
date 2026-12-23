@@ -2,7 +2,7 @@
 
 - Date: 2026-12-23
 - Contract: §35
-- Status: proposed (2026-12-23, contract 26.12.23).
+- Status: accepted (2026-12-23, contract 26.12.23; proposed 2026-12-23).
 - Origin: OpenVDDK issue 14, "ESXi CBT errors can reach QueryAllocatedBlocks through its vCenter fallback", which
   LibreVDDK shares up to 26.12.09. Supersedes D-0035 and amends D-0036 (point 3, the fallback).
 
