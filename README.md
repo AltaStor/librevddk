@@ -212,6 +212,8 @@ The library lands in `build/lib/`: `libvixDiskLib.so.8.0.3` plus the `.so.8` and
 `make runtime` and `make devkit` build the kits from a committed tree: the runtime kit holds what
 a program needs to run with the library (the library, `librevddk-admin` and the user guide);
 the developer kit adds the headers, examples, a pkg-config file and the developer guide.
+Their archives are `librevddk-runtime-<version>-<commit>-linux-x64.tar.gz` and
+`librevddk-devkit-<version>-<commit>-linux-x64.tar.gz` (D-A014).
 [TESTING.md](TESTING.md) lists every target.
 
 The Windows library is cross-built in a second pinned container, on Debian 13 with mingw-w64 for

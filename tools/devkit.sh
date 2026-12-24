@@ -31,7 +31,7 @@ cmp -s "$lib_a" "$lib_b" || die "the two reproducible builds differ"
 admin=$out/bin/librevddk-admin
 [ -x "$admin" ] || die "run make admin first"
 
-name=librevddk-devkit-$version-$commit
+name=librevddk-devkit-$version-$commit-linux-x64
 # Staged on a Linux filesystem, so the file modes set below hold.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

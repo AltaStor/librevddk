@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.24  
+**LibreVDDK Document version:** 26.12.24.1  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -268,6 +268,9 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   in the disk's NFC session at `Open`, `ReadMetadata` and `GetMetadataKeys`
   from the host at every call, and no file read through the datastore file
   service; HotAdd unchanged (§19, §39, §131).
+- LibreVDDK 26.12.24.1 — The Linux kits' archives name their platform, as the
+  Windows kits' do: `…-linux-x64.tar.gz`, for the fixed name as well (§127.1,
+  §129, D-A014).
 
 ---
 
@@ -3780,6 +3783,7 @@ revision (§117).
 | D-A011 | 2026-12-09 | The Go package: `librevddk` in `go/`, LibreVDDK's Go interface for programs built without cgo; the rules, codes and messages of the C calls it corresponds to; synchronous `ReadAt` and `WriteAt` from several goroutines, no asynchronous calls; writes switched on outside the program, read-only zero values; process-wide `Init` and `Exit`; version 0, the Go tag `v0.YY.MDD` of each release | §11.3, §86, §108 |
 | D-A012 | 2026-12-23 | QueryAllocatedBlocks never answers from changed block tracking, which can miss data (OpenVDDK issue 14): the ESXi host's map over NFC, else the whole range, over every transport; vCenter's map is no longer asked (supersedes D-0035, amends D-0036) | §35 |
 | D-A013 | 2026-12-24 | Proposed: over NBDSSL and NBD a disk's facts come from its ESXi host, in the disk's NFC session, as the reference asks for them: `GetInfo` from eight descriptor keys at `Open`, `ReadMetadata` and `GetMetadataKeys` from the host at every call, with no copy kept; no file is read through the datastore file service, for reads and for writes; HotAdd unchanged (amends D-0034) | §19, §39, §127.2, §131 |
+| D-A014 | 2026-12-24 | Every kit's archive names its platform: the Linux kits end in `-linux-x64.tar.gz`, as the Windows kits end in `-windows-x64.zip`, with the same top-level directory name; the fixed name is `librevddk-runtime-linux-x64.tar.gz`, with no copy under the old one (amends D-0055 and D-0041) | §127.1, §129 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks (amended by D-A012: the whole range only) | §35, §50, §98, §109, §122 |
@@ -4281,11 +4285,12 @@ D-0055). A kit is not a release; §84 governs releases.
 
 ## 127.1 Contents
 
-A kit is one archive, `librevddk-runtime-<version>-<commit>.tar.gz`
-(OpenVDDK's `openvddk-runtime-…`, named `openvddk-evalkit-…` until 0.7.4,
-D-0055), built also as `librevddk-runtime.tar.gz` with the same bytes. It
-holds what a program needs to run with the library, and no headers or
-examples, which are in the developer kit (§129, D-A006). It SHALL contain:
+A kit is one archive,
+`librevddk-runtime-<version>-<commit>-linux-x64.tar.gz` (D-A014;
+OpenVDDK's `openvddk-runtime-…`, named `openvddk-evalkit-…` until 0.7.4,
+D-0055), built also as `librevddk-runtime-linux-x64.tar.gz` with the same
+bytes. It holds what a program needs to run with the library, and no headers
+or examples, which are in the developer kit (§129, D-A006). It SHALL contain:
 
 ```text
 lib/libvixDiskLib.so.8.0.3          the library (and the .so.8 / .so links)
@@ -4428,8 +4433,9 @@ qualification notes, and the NBD/NBDSSL phase begins (§122).
 Developers writing programs against LibreVDDK receive a developer kit
 (D-0041). Like the binary kit it is not a release (§84).
 
-- **Contents.** One archive, `librevddk-devkit-<version>-<commit>.tar.gz`
-  (OpenVDDK's `openvddk-devkit-…`): the library and its links, `lib64`
+- **Contents.** One archive,
+  `librevddk-devkit-<version>-<commit>-linux-x64.tar.gz` (D-A014;
+  OpenVDDK's `openvddk-devkit-…`): the library and its links, `lib64`
   (a link to `lib`, as in the runtime kit, D-A006),
   `lib/pkgconfig/librevddk.pc` (and no `openvddk.pc`, D-A010), the two
   headers,

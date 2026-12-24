@@ -6,8 +6,9 @@
 # Assembles and checks the runtime kit (CONTRACT.md §127, D-0055, D-A006): what
 # a program needs to run with the library, namely the library, the administrative
 # program, the user guide and the licence files. Headers and examples are in the
-# developer kit. The archive is librevddk-runtime-...; OpenVDDK names it
-# openvddk-runtime-..., and named it openvddk-evalkit-... until 0.7.4.
+# developer kit. The archive is librevddk-runtime-...-linux-x64 (D-A014);
+# OpenVDDK names it openvddk-runtime-..., and named it openvddk-evalkit-...
+# until 0.7.4.
 # Called by `make runtime` (or its old name `make evalkit`) inside the pinned
 # container, after `make check` and `make repro`.
 #
@@ -30,7 +31,7 @@ lib_a=$out/repro-a/lib/$soname lib_b=$out/repro-b/lib/$soname
 [ -f "$lib_a" ] && [ -f "$lib_b" ] || die "run make repro first"
 cmp -s "$lib_a" "$lib_b" || die "the two reproducible builds differ"
 
-name=librevddk-runtime-$version-$commit
+name=librevddk-runtime-$version-$commit-linux-x64
 # Staged on a Linux filesystem: the file modes set below must hold (a bind
 # mount of a Windows drive reports every file as 0777).
 work=$(mktemp -d)
@@ -115,6 +116,6 @@ chmod 0644 "$stage/SHA256SUMS" "$stage/BUILD.txt"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
   -C "$work" -cf - "$name" | gzip -n > "$out/runtime/$name.tar.gz"
 # The same bytes under a fixed name, for a "latest" download link (D-0055).
-cp "$out/runtime/$name.tar.gz" "$out/runtime/librevddk-runtime.tar.gz"
+cp "$out/runtime/$name.tar.gz" "$out/runtime/librevddk-runtime-linux-x64.tar.gz"
 echo "runtime kit: $out/runtime/$name.tar.gz"
 (cd "$out/runtime" && sha256sum ./*.tar.gz)

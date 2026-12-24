@@ -39,6 +39,15 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
     of keys (`GetMetadataKeys`) has not been run.
 - The open timing line of NBDSSL and NBD has the step `keys` where it had
   `descriptors`.
+- **The Linux kits name their platform** (D-A014), as the Windows kits do:
+  `librevddk-runtime-<version>-<commit>-linux-x64.tar.gz` and
+  `librevddk-devkit-<version>-<commit>-linux-x64.tar.gz`. The directory
+  inside each archive has the same new name. The Windows kits keep their
+  names.
+  - The link to the newest Linux runtime kit is now
+    `https://github.com/AltaStor/librevddk/releases/latest/download/librevddk-runtime-linux-x64.tar.gz`.
+    The old one, which ends in `librevddk-runtime.tar.gz`, no longer works.
+  - Earlier releases keep their files and names.
 
 ### Documentation
 
@@ -48,7 +57,8 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
   ESXi host, and the roles with one privilege on both.
 - The runtime kit's README lists the privileges for each transport, and
   KNOWN-DIFFERENCES compares them with VMware's library.
-- The contract's LibreVDDK document version is 26.12.24 (§19, §39, §131).
+- The contract's LibreVDDK document version is 26.12.24.1 (§19, §39, §127.1,
+  §129, §131).
 
 ## v26.12.24
 
