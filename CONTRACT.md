@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.23  
+**LibreVDDK Document version:** 26.12.24  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -263,6 +263,11 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   block tracking (D-A012): when the disk's host cannot be asked
   over NFC, the requested range is reported as allocated; vCenter's map is
   no longer a fallback (§35).
+- LibreVDDK 26.12.24 — Over NBDSSL and NBD a disk's facts come from its
+  ESXi host (D-A013, proposed): `GetInfo` from eight descriptor keys asked
+  in the disk's NFC session at `Open`, `ReadMetadata` and `GetMetadataKeys`
+  from the host at every call, and no file read through the datastore file
+  service; HotAdd unchanged (§19, §39, §131).
 
 ---
 
@@ -1096,6 +1101,12 @@ Network reads SHALL have bounded memory behavior.
 
 Protocol parsers SHALL be fuzz-tested.
 
+A disk open over NBDSSL or NBD SHALL be described by its ESXi host
+(D-A013, NET-A004): the descriptor keys `GetInfo` is built from, a
+metadata value and the list of metadata keys are asked in the disk's NFC
+session (§39). Over these transports the library SHALL NOT read a file
+through the datastore file service.
+
 Writes over NBDSSL and NBD follow §131 (D-A002).
 
 ---
@@ -1667,6 +1678,35 @@ Information buffers allocated by the library SHALL have explicit ownership.
 Corresponding free functions MUST safely release them.
 
 Double-free behavior SHALL be tested and handled consistently with the project's documented safety policy.
+
+Where the fields come from depends on the transport:
+
+- **HotAdd.** The descriptors of the disk's chain, read through the
+  datastore file service: each field of `GetInfo` from the nearest
+  descriptor that defines it, the metadata as D-0034 has it, built on the
+  first call and kept for the life of the handle.
+- **NBDSSL and NBD** (D-A013). The disk's ESXi host, in the disk's NFC
+  session:
+  - `GetInfo` from the keys `adapterType`, `uuid`, `geometry.cylinders`,
+    `geometry.heads`, `geometry.sectors`, `geometry.biosCylinders`,
+    `geometry.biosHeads` and `geometry.biosSectors`, asked once at `Open`.
+    The host answers a key from the nearest link of the chain that sets it
+    (NET-A004). A key it refuses stays unknown; a session that fails while
+    they are asked fails the open.
+  - `ReadMetadata` asks for its key at every call. A reply without a value,
+    an empty key and a key longer than 1024 bytes are
+    `VIX_E_DISK_KEY_NOTFOUND`.
+  - `GetMetadataKeys` asks for the list at every call and returns it with
+    one zero byte added: each link's own keys, the top link first, repeats
+    included, and no `disksignature` (NBD-0003).
+  - No copy is kept, so a value that changed while the disk is open is
+    answered as it is at the call. On a disk open for writing the requests
+    wait for every write accepted before them (§131).
+  - A metadata call the host cannot answer fails with `VIX_E_FAIL` and logs
+    the reason; the next call asks again.
+
+In both cases the capacity is vSphere's, and the disk is reported as one
+link with no parent hint.
 
 ---
 
@@ -3739,6 +3779,7 @@ revision (§117).
 | D-A010 | 2026-12-08 | LibreVDDK's names, at the OpenVDDK maintainer's request (LibreVDDK issue 4): the Go module `github.com/AltaStor/librevddk`, the administrative program `librevddk-admin` and its archive `librevddk-bundle-…`, the pkg-config module `librevddk` without the `openvddk` copy, the NFC client name `librevddk`, the own log file `librevddk-<user>/librevddk-<pid>.log` (the bundle also takes the old name); the `OpenVDDK.` keys, the `OPENVIX_` variables and the journal directory stay (amends D-0022, D-0029, D-0041, D-A006) | §14, §86, §127, §129 |
 | D-A011 | 2026-12-09 | The Go package: `librevddk` in `go/`, LibreVDDK's Go interface for programs built without cgo; the rules, codes and messages of the C calls it corresponds to; synchronous `ReadAt` and `WriteAt` from several goroutines, no asynchronous calls; writes switched on outside the program, read-only zero values; process-wide `Init` and `Exit`; version 0, the Go tag `v0.YY.MDD` of each release | §11.3, §86, §108 |
 | D-A012 | 2026-12-23 | QueryAllocatedBlocks never answers from changed block tracking, which can miss data (OpenVDDK issue 14): the ESXi host's map over NFC, else the whole range, over every transport; vCenter's map is no longer asked (supersedes D-0035, amends D-0036) | §35 |
+| D-A013 | 2026-12-24 | Proposed: over NBDSSL and NBD a disk's facts come from its ESXi host, in the disk's NFC session, as the reference asks for them: `GetInfo` from eight descriptor keys at `Open`, `ReadMetadata` and `GetMetadataKeys` from the host at every call, with no copy kept; no file is read through the datastore file service, for reads and for writes; HotAdd unchanged (amends D-0034) | §19, §39, §127.2, §131 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks (amended by D-A012: the whole range only) | §35, §50, §98, §109, §122 |
@@ -4445,7 +4486,9 @@ HOTADD-A001, NBD-A001, NBD-A002 and NBD-A004.
   refuses a write open made with the ticket of a read (NET-A003). The file
   is opened with flags `0x1a`, in one NFC session whatever
   `OpenVDDK.nbd.sessions` says, with no read-ahead. Allocation queries and
-  descriptor keys work as for reads.
+  descriptor keys work as for reads: `GetInfo` and the metadata calls are
+  answered by the host in the write session (§39, D-A013), so a write open
+  reads no file through the datastore file service.
 - **Content ID:** before the first write of an open, a new
   `longContentID` (32 lower-case hexadecimal digits from the system's
   random source) is set with the type 10 message, as the reference does. An

@@ -54,3 +54,11 @@ rules above (NBD-0003):
 
 OpenVDDK answers the same way on an NBD or NBDSSL handle, which needs no
 read of the disk. HotAdd handles keep rules 1 to 5.
+
+## Amendment 2026-12-24 (D-A013, proposed)
+
+Over NBD and NBDSSL the library asks the ESXi host itself, in the disk's
+NFC session, as the reference does (NET-A004): one request for the list of
+keys and one for a value, at every call. It reads no descriptor for these
+transports and keeps no copy, so rule 5 applies to HotAdd handles only. The
+answers are those of the amendment above.

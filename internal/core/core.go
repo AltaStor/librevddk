@@ -135,7 +135,7 @@ type Disk struct {
 	openTook time.Duration // the Open call, for the summary logged at Close
 	stats    readStats
 	// ds and dpath locate the snapshot point's descriptor (the datastore's
-	// managed object ID and the disk path), for the metadata calls.
+	// managed object ID and the disk path), for the metadata calls over HotAdd.
 	ds, dpath string
 	md        metadata
 	vm        string // the source VM, for the allocation query's NFC ticket

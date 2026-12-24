@@ -129,6 +129,7 @@ it. Performance figures are not published.
 | [NBD-A004](NBD-A004-writeasync-in-flight.md) | LibreVDDK's asynchronous WriteAsync with sixteen writes in flight over NBDSSL, against one (D-A008) |
 | [NBD-A005](NBD-A005-nbdkit-writes-both-libraries.md) | nbdkit's VDDK plugin writing over NBDSSL through LibreVDDK and through VMware's library (D-A008) |
 | [NBD-A006](NBD-A006-windows-reads-and-writes.md) | The Windows library over NBDSSL and NBD, reads and writes, against VDDK 9.1 (D-A007) |
+| [NBD-A007](NBD-A007-disk-facts-from-the-host.md) | GetInfo and the metadata calls answered by the host over NBDSSL and NBD, against 26.12.24 and VDDK 9.1 (D-A013) |
 | [NET-0001](NET-0001-lab-captures-and-access-calls.md) | Lab network captures, and the basis of the access-control calls |
 | [NET-0002](NET-0002-allocation-query-over-nfc.md) | The reference's allocation query over NFC |
 | [NET-0003](NET-0003-nbd-read-over-nfc.md) | The reference's NBD read: descriptor keys and data over NFC |
@@ -138,6 +139,7 @@ it. Performance figures are not published.
 | [NET-A001](NET-A001-nbd-write-over-nfc.md) | VMware's library writing a disk over NBD: the NFC messages |
 | [NET-A002](NET-A002-nbd-write-errors-inflight-delta.md) | VMware's library writing over NBD and NBDSSL: host errors, several writes in flight, a delta (NW1 to NW4) |
 | [NET-A003](NET-A003-write-ticket.md) | The NFC ticket VMware's library asks for to write a disk |
+| [NET-A004](NET-A004-descriptor-keys-from-the-host.md) | A disk's descriptor keys from its host: the key list message and a snapshot chain (D-A013) |
 
 When the reference behaves worse than the candidate in a way a user would
 notice, the record says so and the item is added to

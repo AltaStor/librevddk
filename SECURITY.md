@@ -93,8 +93,9 @@ docs/SECURITY-REVIEW-0.7.0.md. The following is enforced:
 - **Guest device removal:** at Close the attached disk is removed from the
   worker's guest only after checking that the device under its name is
   still that disk (WWID, size, SCSI address, device number).
-- **Network input:** NFC replies, descriptor values, allocation bitmaps,
-  zero-skipped read pieces and VMDK descriptors are bounded and checked;
+- **Network input:** NFC replies, descriptor values, lists of descriptor
+  keys, allocation bitmaps, zero-skipped read pieces and VMDK descriptors
+  are bounded and checked;
   read pieces must lie inside their request and arrive once; a
   zero-skipped piece is accepted only when the read asked for it, and its
   runs must lie inside it in ascending order; each request is completed
@@ -170,8 +171,8 @@ with the findings and what was done about each:
 
 Not covered by the review of the write path: writes on vSphere other than
 8.0.3 or on datastores other than VMFS. The minimal vCenter privileges for
-writes were measured after it (HOTADD-A009; `runtime/README.md`, "vCenter
-privileges"). What ESXi does with a multi-writer disk that a
+writes were measured after it (HOTADD-A009, NBD-A007; `runtime/README.md`,
+"vCenter privileges"). What ESXi does with a multi-writer disk that a
 running VM also uses was not observed; since 26.11.28 the library refuses
 such a disk itself (finding 1). Writes in flight together and the
 asynchronous `WriteAsync` of 26.11.28 (D-A008) came after the review.

@@ -104,7 +104,7 @@ and was not compared with VMware's library.
 | Host and device failures: device offline or removed, the connection cut | VMware's library answers 7 and 8 (HOTADD-A001); LibreVDDK gives the same codes in unit tests, not yet run live | the connection cut: 14009, as VMware's library; Flush and Close report the error | as NBDSSL | HOTADD-A001, NBD-A001 |
 | A kill at every journaled step, then Cleanup | verified: detached, nothing left | not applicable (nothing attached) | not applicable | HOTADD-A006 |
 | Written images that LVM or MD could claim | LVM: refused without a filter, nothing claimed with one; MD: see SECURITY.md | not applicable | not applicable | HOTADD-A007 |
-| A vCenter user with only the privileges a write needs, then with each removed | verified: the write runs, each refusal names the privilege | verified (same check) | verified with the full list only | HOTADD-A009 |
+| A vCenter user with only the privileges a write needs, then with each removed | verified: the write runs, each refusal names the privilege | verified (same check): Allow disk access only, since D-A013 | the write verified, no refusal run | HOTADD-A009, NBD-A007 |
 | A restore by AltaStor Backup & Replication v26.11: a full backup written onto the current disk of a powered-off VM | not tested | a backup taken afterwards gives the image that was restored | as NBDSSL | NBD-A003 |
 
 Not tested yet: NFS v3 and NFS 4.1 datastores (the attach and power-on

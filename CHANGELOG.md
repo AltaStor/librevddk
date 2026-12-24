@@ -6,6 +6,42 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+### Changes
+
+- **Over NBDSSL and NBD the disk's ESXi host describes the disk** (D-A013,
+  proposed). `Open` no longer downloads the disk's descriptors through
+  vCenter's datastore file service: `GetInfo` comes from eight descriptor
+  keys the host answers in the disk's NFC session, and `ReadMetadata` and
+  `GetMetadataKeys` ask the host at every call, as VMware's library does.
+  HotAdd is unchanged.
+  - **Fewer vCenter privileges.** A write over NBDSSL or NBD needs Allow
+    disk access only, as with VMware's library, and a read Allow virtual
+    machine download only. Browse datastore and Low level file operations
+    are no longer needed for them; HotAdd still needs both. Tested with
+    users that held nothing else (NBD-A007). Keep the two in a role that
+    an older LibreVDDK also uses.
+  - **`Open` is faster:** 0.09 s where 26.12.24 took 0.5 s for a disk
+    without snapshots and 1.3 s for one with two (NBD-A007).
+  - **The answers are the same** as 26.12.24's and as VMware VDDK 9.1's on
+    every disk compared, with one exception that follows VMware's library:
+    `ReadMetadata` of `longContentID` on a handle that has written answers
+    the new content ID, where 26.12.24 answered the one read before the
+    write.
+  - vCenter logs no file download for such an `Open`.
+- The open timing line of NBDSSL and NBD has the step `keys` where it had
+  `descriptors`.
+
+### Documentation
+
+- NET-A004 records the NFC message for the list of a disk's descriptor
+  keys and the host's answers for a snapshot chain; NBD-A007 the comparison
+  with 26.12.24 and VMware VDDK 9.1, and the roles with one privilege.
+- The runtime kit's README lists the privileges for each transport, and
+  KNOWN-DIFFERENCES compares them with VMware's library.
+- The contract's LibreVDDK document version is 26.12.24 (§19, §39, §131).
+
 ## v26.12.24
 
 A fix for programs that copy only the allocated areas of a disk (D-A012):

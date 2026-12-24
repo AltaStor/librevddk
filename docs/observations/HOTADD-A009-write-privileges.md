@@ -36,6 +36,9 @@
 
 A HotAdd write needs the same privileges as a HotAdd read.
 
+**Since the change of D-A013**, after release 26.12.24, a write over NBDSSL or NBD needs Allow disk access only
+(NBD-A007). The lists for HotAdd did not change.
+
 ## One privilege removed, LibreVDDK
 
 | Removed privilege | Over NBDSSL | Over HotAdd | vCenter checks it on |

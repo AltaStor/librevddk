@@ -207,7 +207,7 @@ The reference library also exports 3 further internal functions that no public d
 `VixError VixDiskLib_GetInfo(VixDiskLibHandle diskHandle, VixDiskLibInfo **info)`
 
 - Ownership: Returns C heap memory owned by the caller, released with FreeInfo.
-- Known differences: Unknown handle: VIX_E_INVALID_HANDLE. An arbitrary non-NULL handle value faults the reference; it is rejected here. Geometry, adapter type, UUID and capacity come from the VMDK descriptors, as observed in the reference (HOTADD-0002): for a snapshot chain each field comes from the nearest descriptor that defines it, and the disk is reported as one link with no parent hint, as the reference does over HotAdd (HOTADD-0006).
+- Known differences: Unknown handle: VIX_E_INVALID_HANDLE. An arbitrary non-NULL handle value faults the reference; it is rejected here. Geometry, adapter type, UUID and capacity come from the VMDK descriptors, as observed in the reference (HOTADD-0002): for a snapshot chain each field comes from the nearest descriptor that defines it, and the disk is reported as one link with no parent hint, as the reference does over HotAdd (HOTADD-0006). Over NBDSSL and NBD the fields come from the disk's ESXi host, asked in the disk's NFC session as the reference asks for them; the host answers each from the nearest link that sets it (D-A013, NET-A004).
 
 ### `VixDiskLib_FreeInfo`
 
@@ -282,7 +282,7 @@ The reference library also exports 3 further internal functions that no public d
 `VixError VixDiskLib_ReadMetadata(VixDiskLibHandle diskHandle, const char *key, char *buf, size_t bufLen, size_t *requiredLen)`
 
 - Ownership: Caller-provided buffer.
-- Known differences: None found (D-0034): the value as the reference reports it, from the descriptors of the disk's chain (the snapshot point's own entries first) and, for disksignature, from the MBR; VIX_E_BUFFER_TOOSMALL with the required length when the value and its NUL do not fit; VIX_E_DISK_KEY_NOTFOUND for an unknown key; VIX_E_INVALID_ARG for a NULL key. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL.
+- Known differences: None found (D-0034): the value as the reference reports it, from the descriptors of the disk's chain (the snapshot point's own entries first) and, for disksignature, from the MBR; over NBDSSL and NBD the disk's ESXi host is asked at every call, as the reference asks it (D-A013, NET-A004); VIX_E_BUFFER_TOOSMALL with the required length when the value and its NUL do not fit; VIX_E_DISK_KEY_NOTFOUND for an unknown key; VIX_E_INVALID_ARG for a NULL key. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL.
 
 ### `VixDiskLib_WriteMetadata`
 
@@ -296,7 +296,7 @@ The reference library also exports 3 further internal functions that no public d
 `VixError VixDiskLib_GetMetadataKeys(VixDiskLibHandle diskHandle, char *keys, size_t maxLen, size_t *requiredLen)`
 
 - Ownership: Caller-provided buffer.
-- Known differences: None found (D-0034): the keys sorted by byte value, each NUL-terminated, the list ended by one more NUL; VIX_E_BUFFER_TOOSMALL with the required length, the buffer untouched, when it does not fit. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL.
+- Known differences: None found (D-0034): the keys sorted by byte value, each NUL-terminated, the list ended by one more NUL; over NBDSSL and NBD the list the disk's ESXi host gives at every call, each link's own keys with the top link first, as the reference returns it (D-A013, NET-A004); VIX_E_BUFFER_TOOSMALL with the required length, the buffer untouched, when it does not fit. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL.
 
 ### `VixDiskLib_Create`
 

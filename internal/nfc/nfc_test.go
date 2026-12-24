@@ -42,6 +42,8 @@ type fakeHost struct {
 
 	ssl        bool              // expect the TLS service and run NFC inside a second TLS session
 	ddb        map[string]string // descriptor keys
+	keyList    []byte            // the list of descriptor keys as the host sends it (type 14, NET-A004)
+	keyListLen uint32            // the length the reply states, when not len(keyList)
 	readMode   string            // "", "overlap", "outside", "cut", "error", "silent"
 	reads      int               // read requests received
 	sessionTok string            // the ticket's session ID ("token-1" when empty)
@@ -387,6 +389,14 @@ func (f *fakeHost) session(c net.Conn) error {
 			rp := make([]byte, ddbPayloadSize)
 			binary.LittleEndian.PutUint32(rp[12:], uint32(len(v)))
 			reply(typ, rp, []byte(v))
+		case aioDDBKeys:
+			n := uint32(len(f.keyList))
+			if f.keyListLen != 0 {
+				n = f.keyListLen
+			}
+			rp := make([]byte, ddbKeysPayloadSize)
+			binary.LittleEndian.PutUint32(rp[8:], n)
+			reply(typ, rp, f.keyList)
 		case aioDDBSet:
 			kv := make([]byte, binary.LittleEndian.Uint32(p[8:])+binary.LittleEndian.Uint32(p[12:]))
 			if _, err := io.ReadFull(rd, kv); err != nil {
@@ -870,6 +880,16 @@ func testReadSession(t *testing.T, ssl bool) {
 	if v, ok, err := c.DDBGet(h, "uuid"); err != nil || ok || v != "" {
 		t.Fatalf("missing key gave %q %v %v", v, ok, err)
 	}
+	// The list of keys of a delta on its base, as a host sent it (NET-A004).
+	f.keyList = []byte("grain\x00longContentID\x00adapterType\x00geometry.cylinders\x00longContentID\x00")
+	keys, err := c.DDBKeys(h)
+	if want := []string{"grain", "longContentID", "adapterType", "geometry.cylinders", "longContentID"}; err != nil || !slices.Equal(keys, want) {
+		t.Fatalf("keys %q %v, want %q", keys, err, want)
+	}
+	f.keyList = nil
+	if keys, err := c.DDBKeys(h); err != nil || len(keys) != 0 {
+		t.Fatalf("a disk without keys gave %q %v", keys, err)
+	}
 	if err := c.CloseDisk(h); err != nil {
 		t.Fatal(err)
 	}
@@ -964,6 +984,46 @@ func TestReadTimeout(t *testing.T) {
 		t.Fatalf("read failed after %v", d)
 	}
 	c.Close()
+}
+
+// A list of descriptor keys that is not key after key, each ended by a zero byte, is refused and the session goes
+// on; a list longer than the limit ends the session before any of it is read.
+func TestDDBKeysMalformed(t *testing.T) {
+	f := newFakeHost(t)
+	f.ddb = map[string]string{"uuid": "x"}
+	c, h, _ := openRead(t, f, Options{})
+	for _, bad := range []string{"uuid", "uuid\x00\x00", "\x00uuid\x00", "uuid\x00" + strings.Repeat("k", MaxKeyLen+1) + "\x00"} {
+		f.keyList = []byte(bad)
+		if keys, err := c.DDBKeys(h); !errors.Is(err, ErrProtocol) {
+			t.Fatalf("list %.24q gave %q %v", bad, keys, err)
+		}
+	}
+	if _, ok, err := c.DDBGet(h, "uuid"); err != nil || !ok {
+		t.Fatalf("after the refused lists: %v %v", ok, err)
+	}
+	f.keyList, f.keyListLen = []byte("uuid\x00"), maxDDBKeys+1
+	if _, err := c.DDBKeys(h); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("a list of %d bytes: %v", f.keyListLen, err)
+	}
+	if _, _, err := c.DDBGet(h, "uuid"); err == nil {
+		t.Fatal("the session went on after a list longer than the limit")
+	}
+	c.Close()
+}
+
+func TestParseDDBKeysReply(t *testing.T) {
+	r := make([]byte, ddbKeysPayloadSize)
+	binary.LittleEndian.PutUint32(r[8:], 155)
+	if n, err := ParseDDBKeysReply(r); err != nil || n != 155 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if _, err := ParseDDBKeysReply(r[:11]); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("a short reply: %v", err)
+	}
+	binary.LittleEndian.PutUint32(r[8:], maxDDBKeys+1)
+	if _, err := ParseDDBKeysReply(r); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("a list longer than the limit: %v", err)
+	}
 }
 
 // An idle session stays open longer than the timeout.

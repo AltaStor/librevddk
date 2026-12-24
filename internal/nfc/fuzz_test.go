@@ -1,4 +1,5 @@
 // Copyright 2026 Andrija Panic and the OpenVDDK contributors
+// Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 // SPDX-License-Identifier: Apache-2.0
 
 package nfc
@@ -91,6 +92,46 @@ func FuzzParseDDBReply(f *testing.F) {
 		n, err := ParseDDBReply(b)
 		if err == nil && n > maxDDBValue {
 			t.Fatalf("accepted a value of %d bytes", n)
+		}
+	})
+}
+
+func FuzzParseDDBKeysReply(f *testing.F) {
+	r := make([]byte, ddbKeysPayloadSize)
+	binary.LittleEndian.PutUint32(r[8:], 155)
+	f.Add(r)
+	f.Fuzz(func(t *testing.T, b []byte) {
+		n, err := ParseDDBKeysReply(b)
+		if err == nil && n > maxDDBKeys {
+			t.Fatalf("accepted a list of %d bytes", n)
+		}
+	})
+}
+
+// Whatever list the host sends, the keys accepted are its bytes: each key non-empty, without a zero byte, and
+// the keys with their zero bytes add up to the list.
+func FuzzSplitDDBKeys(f *testing.F) {
+	f.Add([]byte("grain\x00longContentID\x00"))
+	f.Add([]byte("uuid"))
+	f.Add([]byte{0})
+	f.Add([]byte{})
+	f.Fuzz(func(t *testing.T, b []byte) {
+		keys, err := SplitDDBKeys(b)
+		if err != nil {
+			if !errors.Is(err, ErrProtocol) {
+				t.Fatalf("%v is not ErrProtocol", err)
+			}
+			return
+		}
+		n := 0
+		for _, k := range keys {
+			if k == "" || len(k) > MaxKeyLen || bytes.IndexByte([]byte(k), 0) >= 0 {
+				t.Fatalf("accepted the key %q", k)
+			}
+			n += len(k) + 1
+		}
+		if n != len(b) {
+			t.Fatalf("%d bytes of keys from a list of %d", n, len(b))
 		}
 	})
 }

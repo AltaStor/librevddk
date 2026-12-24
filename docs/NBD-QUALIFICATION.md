@@ -92,6 +92,9 @@ tests (§120).
 
 The privilege of the write ticket, `VirtualMachine.Provisioning.DiskRandomAccess`,
 was found with a minimal role (FS2 of HOTADD-QUALIFICATION, HOTADD-A009).
+Since D-A013 it is the only one a write needs, and
+`VirtualMachine.Provisioning.GetVmFiles` the only one a read needs
+(NBD-A007).
 
 Still to test: writes on NFS datastores and on vSphere 6.7, 7.0
 and 9.1, and the runs of NBD-A001 with a build from the EL8 container

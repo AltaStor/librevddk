@@ -211,6 +211,22 @@ HOTADD-0001 to HOTADD-0003.
   `RelocateVM_Task` on the source VM, through hand-built
   `DisableMethods`/`EnableMethods` calls.
 
+## NBDSSL and NBD (CONTRACT.md §19–§21, §39)
+
+- **Session.** `internal/vsphere` asks vCenter, or the ESXi host on a direct
+  connection, for a one-time NFC ticket and finds the host's address.
+  `internal/nfc` opens the session on the host's port 902, inside TLS for
+  NBDSSL, and opens the disk by its path.
+- **The disk's facts.** The host describes the disk in that session
+  (D-A013). At Open `internal/core` asks for the eight descriptor keys
+  `GetInfo` is built from, and the metadata calls ask the host for a value
+  or for the list of keys at every call. No file is read through the
+  datastore file service.
+- **Reads.** Read requests of 1 MiB with several in flight, fetched ahead
+  for a sequential reader by `internal/readahead`. With
+  `OpenVDDK.nbd.sessions` above 1 the disk is open in that many sessions
+  and the requests are spread over them (D-0045).
+
 ## Writes (CONTRACT.md §37, §126.13, §131)
 
 Writes are off until a switch outside the program turns them on for a

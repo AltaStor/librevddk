@@ -422,14 +422,29 @@ For HotAdd the reader runs inside a VM in vSphere (the "worker" or
 
 ### vCenter privileges
 
-Reads over NBDSSL and NBD use three of the privileges below: Browse datastore
-and Low level file operations (the disk's descriptors) and Allow virtual machine
-download (the one-time NFC ticket for the disk itself; without it `Open`
-fails with 13 and names the privilege). These follow from the calls the
-library makes; unlike the HotAdd list, they have not yet been tested one by
-one.
+What the library's user needs depends on the transport. The lists below were
+tested with a role assigned at the vCenter root, propagating to children.
 
-For HotAdd:
+**NBDSSL and NBD** need one privilege for each way a disk is opened, for its
+one-time NFC ticket:
+
+| A disk opened for | Privilege |
+|---|---|
+| reading | Virtual machine > Provisioning > Allow virtual machine download (`VirtualMachine.Provisioning.GetVmFiles`) |
+| writing | Virtual machine > Provisioning > Allow disk access (`VirtualMachine.Provisioning.DiskRandomAccess`) |
+
+- Each was tested with a user that held nothing else (vSphere 8.0.3, VMFS).
+  It covers all that is done with the open disk: its data, `GetInfo`, the
+  metadata calls and `QueryAllocatedBlocks`. Without it `Open` fails with 13
+  and names the privilege.
+- Neither replaces the other. A program that writes a disk and later opens
+  it read-only, for example to verify it, needs both.
+- A program that calls `PrepareForAccess` and `EndAccess` also needs Disable
+  methods and Enable methods (the table below).
+- LibreVDDK up to 26.12.24 also needed Browse datastore and Low level file
+  operations. Keep them in the role as long as such a version is in use.
+
+**HotAdd:**
 
 These privileges are enough for reads, and for writes as listed further
 down; each was tested on its own by removing it from a role that held only
@@ -454,30 +469,21 @@ this list: with exactly this role it could not attach the disk.
 Creating and removing the snapshot is the application's job, not the
 library's.
 
-For writes, these privileges are enough and each is needed. They were tested
-with a user that held only them, then with each one removed (vSphere 8.0.3,
-VMFS):
+Writes over HotAdd need four of these: Browse datastore, Low level file
+operations, Add existing disk and Remove disk. They were tested with a user
+that held only them, then with each one removed (vSphere 8.0.3, VMFS).
 
-| Writes over | Privileges |
-|---|---|
-| NBDSSL and NBD | Datastore > Browse datastore; Datastore > Low level file operations; Virtual machine > Provisioning > Allow disk access (`VirtualMachine.Provisioning.DiskRandomAccess`) |
-| HotAdd | Datastore > Browse datastore; Datastore > Low level file operations; Virtual machine > Change configuration > Add existing disk; Virtual machine > Change configuration > Remove disk |
-
-- **NBDSSL and NBD.** Allow disk access is for the write ticket. Without it
-  `Open` fails with 13 and names the privilege. Allow virtual machine
-  download, which reads need, is not needed on a disk open for writing, not
-  even for `QueryAllocatedBlocks`.
-- **HotAdd** needs what it needs for reads. A program that calls
-  `PrepareForAccess` and `EndAccess` also needs Disable methods and Enable
-  methods. A worker without disk IDs also needs Advanced configuration (the
-  table above): HotAdd cannot write without them. The free-space check needs
-  no further privilege.
-- **A list of transports.** A write that may move on from HotAdd to NBDSSL
-  or NBD needs both rows of the table.
-- **A role made for VMware's library** may lack the two Datastore
-  privileges: VMware's VDDK 9.1 wrote without them, and LibreVDDK needs
-  them. The other way round, VMware's library needs Allow disk access for
-  HotAdd as well (see `KNOWN-DIFFERENCES`).
+- A program that calls `PrepareForAccess` and `EndAccess` also needs Disable
+  methods and Enable methods. A worker without disk IDs also needs Advanced
+  configuration (the table above): HotAdd cannot write without them. The
+  free-space check needs no further privilege.
+- **A list of transports.** A program that may move on from HotAdd to NBDSSL
+  or NBD needs the privileges of HotAdd and that of the other transport.
+- **A role made for VMware's library** is enough for writes over NBDSSL and
+  NBD. For HotAdd it may lack the two Datastore privileges: VMware's VDDK
+  9.1 wrote without them, and LibreVDDK needs them. The other way round,
+  VMware's library needs Allow disk access for HotAdd as well (see
+  `KNOWN-DIFFERENCES`).
 
 ## Configuration
 

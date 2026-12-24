@@ -398,6 +398,15 @@ func (c *Conn) deliver(op uint32, o *Op, p []byte) error {
 		if _, err := io.ReadFull(c.br, o.extra); err != nil {
 			return fmt.Errorf("nfc: descriptor value: %w", err)
 		}
+	case aioDDBKeys:
+		n, err := ParseDDBKeysReply(p)
+		if err != nil {
+			return err
+		}
+		o.extra = make([]byte, n)
+		if _, err := io.ReadFull(c.br, o.extra); err != nil {
+			return fmt.Errorf("nfc: descriptor key list: %w", err)
+		}
 	case aioAllocation:
 		words, err := ParseAllocationReply(p, o.chunks)
 		if err != nil {
@@ -465,7 +474,7 @@ func (c *Conn) Allocation(handle, chunkBytes, startBytes, n uint64) ([]byte, err
 // DDBGet returns the value of a descriptor key of an open disk; ok is false
 // when the key is not set.
 func (c *Conn) DDBGet(handle uint64, key string) (value string, ok bool, err error) {
-	if key == "" || len(key) > maxKeyLen {
+	if key == "" || len(key) > MaxKeyLen {
 		return "", false, fmt.Errorf("nfc: bad key length %d", len(key))
 	}
 	p := make([]byte, ddbPayloadSize)
@@ -476,6 +485,18 @@ func (c *Conn) DDBGet(handle uint64, key string) (value string, ok bool, err err
 		return "", false, err
 	}
 	return string(o.extra), len(o.extra) > 0, nil
+}
+
+// DDBKeys returns the descriptor keys of an open disk as the host lists them (type 14, NET-A004): each link's own
+// keys, the top link first, so a key that several links carry is listed once for each of them.
+func (c *Conn) DDBKeys(handle uint64) ([]string, error) {
+	p := make([]byte, ddbKeysPayloadSize)
+	binary.LittleEndian.PutUint64(p[0:], handle)
+	var o Op
+	if err := c.roundTrip(&o, aioDDBKeys, p, nil); err != nil {
+		return nil, err
+	}
+	return SplitDDBKeys(o.extra)
 }
 
 // ReadStart sends one read request for len(buf) bytes at byte offset off

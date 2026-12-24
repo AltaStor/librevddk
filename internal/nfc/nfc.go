@@ -5,7 +5,8 @@
 // Package nfc is the subset of the ESXi host's NFC service that the library
 // uses: the allocation map of a disk (VixDiskLib_QueryAllocatedBlocks, the
 // way VMware's library asks it, NET-0002, D-0036), a disk's descriptor keys
-// and its data (the NBD and NBDSSL transports, NET-0003, D-0037).
+// and its data (the NBD and NBDSSL transports, NET-0003, D-0037), and
+// the list of its descriptor keys (NET-A004, D-A013).
 //
 // A session starts with a one-time ticket from vCenter (NfcGetVmFiles). The
 // client connects to the host's authentication service (port 902), which
@@ -29,6 +30,7 @@ package nfc
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -97,6 +99,7 @@ const (
 	aioSockOpts     = 9
 	aioDDBGet       = 11
 	aioAllocation   = 13
+	aioDDBKeys      = 14
 	aioResPool      = 22
 
 	fileTypeDisk      = 2
@@ -108,13 +111,16 @@ const (
 	// (NET-0004). A piece with code 0 is sent whole.
 	ioSkipZeros    = 3
 	ddbPayloadSize = 16 // descriptor key request and reply (NET-0003)
+	// The request and the reply of the list of descriptor keys (NET-A004).
+	ddbKeysPayloadSize = 12
 
 	maxPayload   = 4096       // largest fixed payload expected in a reply
 	maxChunks    = 512 * 1024 // VixDiskLib's limit per query
 	maxPathLen   = 4096
 	maxLineSize  = 1024
-	maxKeyLen    = 1024
+	MaxKeyLen    = 1024 // bytes in a descriptor key
 	maxDDBValue  = 64 * 1024
+	maxDDBKeys   = 1 << 20  // bytes in a list of descriptor keys
 	maxIORequest = 16 << 20 // bytes in one read request
 	sectorSize   = 512
 
@@ -599,6 +605,34 @@ func ParseDDBReply(r []byte) (uint32, error) {
 		return 0, fmt.Errorf("%w: descriptor value of %d bytes", ErrProtocol, n)
 	}
 	return n, nil
+}
+
+// ParseDDBKeysReply returns the length of the list that follows the reply to a request for a disk's descriptor keys
+// (NET-A004).
+func ParseDDBKeysReply(r []byte) (uint32, error) {
+	if len(r) < ddbKeysPayloadSize {
+		return 0, fmt.Errorf("%w: descriptor key list reply of %d bytes", ErrProtocol, len(r))
+	}
+	n := binary.LittleEndian.Uint32(r[8:])
+	if n > maxDDBKeys {
+		return 0, fmt.Errorf("%w: descriptor key list of %d bytes", ErrProtocol, n)
+	}
+	return n, nil
+}
+
+// SplitDDBKeys splits a list of descriptor keys as the host sends it: each key followed by a zero byte.
+// A list that does not end with one, an empty key and a key longer than a request may name are refused.
+func SplitDDBKeys(list []byte) ([]string, error) {
+	var keys []string
+	for len(list) > 0 {
+		i := bytes.IndexByte(list, 0)
+		if i <= 0 || i > MaxKeyLen {
+			return nil, fmt.Errorf("%w: malformed list of descriptor keys", ErrProtocol)
+		}
+		keys = append(keys, string(list[:i]))
+		list = list[i+1:]
+	}
+	return keys, nil
 }
 
 // call sends an AIO request and reads its reply payload (at most want

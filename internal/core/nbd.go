@@ -21,6 +21,7 @@ import (
 	"github.com/AltaStor/librevddk/internal/steptime"
 	"github.com/AltaStor/librevddk/internal/transport"
 	"github.com/AltaStor/librevddk/internal/vix"
+	"github.com/AltaStor/librevddk/internal/vmdk"
 	"github.com/AltaStor/librevddk/internal/vsphere"
 )
 
@@ -34,6 +35,7 @@ import (
 type nbdDisk struct {
 	conn   *nfc.Conn // the first session
 	handle uint64
+	keys   hostKeys     // the first session, for GetInfo and the metadata calls (D-A013)
 	more   []nbdSession // the further sessions, for reads only
 	reads  *nfc.Spread  // every session
 	ra     *readahead.Reader
@@ -83,6 +85,63 @@ func (n *nbdDisk) close(path string) error {
 		}
 	}
 	return err
+}
+
+// hostKeys is what GetInfo and the metadata calls ask of the NFC session of a disk open over NBD or NBDSSL.
+type hostKeys interface {
+	DDBGet(handle uint64, key string) (value string, ok bool, err error)
+	DDBKeys(handle uint64) ([]string, error)
+}
+
+// infoKeys are the descriptor keys GetInfo is built from.
+var infoKeys = []string{"adapterType", "uuid", "geometry.cylinders", "geometry.heads", "geometry.sectors",
+	"geometry.biosCylinders", "geometry.biosHeads", "geometry.biosSectors"}
+
+// nbdInfo builds GetInfo for a disk open over NBD or NBDSSL from the descriptor keys its ESXi host answers
+// in the disk's NFC session, as VMware's library asks for them (NET-0003, D-A013).
+// The host answers a key from the nearest link of the chain that sets it (NET-A004), so a snapshot delta reports
+// the adapter type, the geometry and the UUID of its base, as infoFromChain reports them over HotAdd.
+// The disk is one link with no parent hint, and its capacity is vSphere's.
+// A key the host refuses stays unknown; a session that fails ends the open.
+func nbdInfo(path string, sectors uint64, get func(key string) (string, bool, error)) (Info, error) {
+	d := vmdk.Descriptor{DDB: map[string]string{}}
+	for _, k := range infoKeys {
+		v, ok, err := get(k)
+		if errors.Is(err, nfc.ErrRefused) {
+			logx.OpenEx.NFC().Warnf("%s: the host refused the descriptor key %s (%v); GetInfo uses what is known", path, k, err)
+			continue
+		}
+		if err != nil {
+			return Info{}, fmt.Errorf("descriptor key %s: %w", k, err)
+		}
+		if ok {
+			d.DDB[k] = v
+		}
+	}
+	in := Info{Sectors: sectors, AdapterType: vmdk.AdapterUnknown, NumLinks: 1, LogicalSector: 512, PhysicalSector: 512}
+	if d.HasAdapterType() {
+		in.AdapterType = int32(d.AdapterType())
+	}
+	if d.HasGeometry(false) {
+		in.PhysGeo[0], in.PhysGeo[1], in.PhysGeo[2] = d.Geometry(false)
+	}
+	if d.HasGeometry(true) {
+		in.BiosGeo[0], in.BiosGeo[1], in.BiosGeo[2] = d.Geometry(true)
+	}
+	if u, ok := d.UUID(); ok {
+		in.UUID, in.HasUUID = u, true
+	}
+	return in, nil
+}
+
+// askKeys runs a descriptor key request of the disk's first session.
+// On a disk open for writing it waits for every write accepted before it, as a read does, and answers as a read
+// once the session has ended (D-A002).
+func (n *nbdDisk) askKeys(ask func(k hostKeys, handle uint64) error) error {
+	if n.w != nil {
+		return n.w.read(func() error { return ask(n.keys, n.handle) })
+	}
+	return ask(n.keys, n.handle)
 }
 
 // closeNBDSession closes the disk in one session and ends the session.
@@ -217,13 +276,10 @@ func nbdConfig(cfg *config.Config) nbdSettings {
 // one-time ticket for the VM from vCenter, or from the ESXi host itself on a
 // direct connection (D-0052), an NFC session to the host (its
 // vSphere Backup NFC address when one is set), the disk opened by path.
+// What GetInfo reports comes from the host in that session, so the open
+// reads no file through the datastore file service (D-A013).
 func openNBD(ctx context.Context, c *Connection, sess *vsphere.Session, det vsphere.DiskDetails, path string, mode transport.Mode, flags uint32, t *steptime.Timer) (*Disk, error) {
 	writable := flags&FlagReadOnly == 0
-	info, err := infoFrom(ctx, sess, det)
-	if err != nil {
-		return nil, err
-	}
-	t.Mark("descriptors")
 	ticket := func() (nfc.Ticket, error) { return sess.NfcTicket(ctx, det.VM) }
 	if writable {
 		// A write open needs the ticket VMware's library asks for to write the disk (NET-A003).
@@ -291,7 +347,13 @@ func openNBD(ctx context.Context, c *Connection, sess *vsphere.Session, det vsph
 		return nil, fmt.Errorf("open over NFC: %w", err)
 	}
 	t.Mark("open")
-	nd := &nbdDisk{conn: nc, handle: h}
+	info, err := nbdInfo(path, uint64(det.CapacityBytes/512), func(k string) (string, bool, error) { return nc.DDBGet(h, k) })
+	if err != nil {
+		nc.Close() // the host releases the file when the session ends
+		return nil, fmt.Errorf("the disk's descriptor keys over NFC: %w", err)
+	}
+	t.Mark("keys")
+	nd := &nbdDisk{conn: nc, handle: h, keys: nc}
 	if writable {
 		// One session and no read-ahead: reads and writes in other sessions could cross (D-A002).
 		nd.w = &nbdWrite{s: nfcSession{nc}, handle: h}

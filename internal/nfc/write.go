@@ -205,7 +205,7 @@ func (c *Conn) OpenDiskWritable(path string) (uint64, error) {
 // DDBSet sets a descriptor key of a disk open for writing (type 10, NET-A001): the key and its value follow the
 // payload, without separators.
 func (c *Conn) DDBSet(handle uint64, key, value string) error {
-	if key == "" || len(key) > maxKeyLen || len(value) > maxDDBValue {
+	if key == "" || len(key) > MaxKeyLen || len(value) > maxDDBValue {
 		return fmt.Errorf("nfc: bad key of %d bytes or value of %d bytes", len(key), len(value))
 	}
 	p := make([]byte, ddbPayloadSize)

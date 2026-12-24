@@ -171,7 +171,7 @@
       "ownership": "Returns C heap memory owned by the caller, released with FreeInfo.",
       "status": "PARTIAL", "semantics": "partial", "managed_disk": "hotadd, nbdssl, nbd (read-only)", "hosted_disk": "n/a", "thread_safety": "per-disk",
       "differential_tests": ["args.getinfo-*", "preinit.getinfo-null", "lab: ab-swap, hotadd-crash (HOTADD-0003)"], "app_uses": "yes", "app_exercised": true, "external_consumer_exercised": "vixcopy (HOTADD-0003); nbdkit 1.38.5 VDDK plugin (HOTADD-0025)",
-      "known_differences": "Unknown handle: VIX_E_INVALID_HANDLE. An arbitrary non-NULL handle value faults the reference; it is rejected here. Geometry, adapter type, UUID and capacity come from the VMDK descriptors, as observed in the reference (HOTADD-0002): for a snapshot chain each field comes from the nearest descriptor that defines it, and the disk is reported as one link with no parent hint, as the reference does over HotAdd (HOTADD-0006)."
+      "known_differences": "Unknown handle: VIX_E_INVALID_HANDLE. An arbitrary non-NULL handle value faults the reference; it is rejected here. Geometry, adapter type, UUID and capacity come from the VMDK descriptors, as observed in the reference (HOTADD-0002): for a snapshot chain each field comes from the nearest descriptor that defines it, and the disk is reported as one link with no parent hint, as the reference does over HotAdd (HOTADD-0006). Over NBDSSL and NBD the fields come from the disk's ESXi host, asked in the disk's NFC session as the reference asks for them; the host answers each from the nearest link that sets it (D-A013, NET-A004)."
     },
     {
       "name": "VixDiskLib_FreeInfo", "version": "VIXDISKLIB_1.0", "exported": true,
@@ -260,7 +260,7 @@
       "ownership": "Caller-provided buffer.",
       "status": "SUPPORTED", "semantics": "full", "managed_disk": "hotadd, nbdssl, nbd (read-only)", "hosted_disk": "no", "thread_safety": "per-disk",
       "differential_tests": ["args.readmetadata-null", "lab: vixmeta A/B on seven disks (HOTADD-0037)"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "vixmeta (HOTADD-0037)",
-      "known_differences": "None found (D-0034): the value as the reference reports it, from the descriptors of the disk's chain (the snapshot point's own entries first) and, for disksignature, from the MBR; VIX_E_BUFFER_TOOSMALL with the required length when the value and its NUL do not fit; VIX_E_DISK_KEY_NOTFOUND for an unknown key; VIX_E_INVALID_ARG for a NULL key. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL."
+      "known_differences": "None found (D-0034): the value as the reference reports it, from the descriptors of the disk's chain (the snapshot point's own entries first) and, for disksignature, from the MBR; over NBDSSL and NBD the disk's ESXi host is asked at every call, as the reference asks it (D-A013, NET-A004); VIX_E_BUFFER_TOOSMALL with the required length when the value and its NUL do not fit; VIX_E_DISK_KEY_NOTFOUND for an unknown key; VIX_E_INVALID_ARG for a NULL key. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL."
     },
     {
       "name": "VixDiskLib_WriteMetadata", "version": "VIXDISKLIB_1.0", "exported": true,
@@ -276,7 +276,7 @@
       "ownership": "Caller-provided buffer.",
       "status": "SUPPORTED", "semantics": "full", "managed_disk": "hotadd, nbdssl, nbd (read-only)", "hosted_disk": "no", "thread_safety": "per-disk",
       "differential_tests": ["args.getmetadatakeys-null", "lab: vixmeta A/B on seven disks (HOTADD-0037)"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "vixmeta (HOTADD-0037)",
-      "known_differences": "None found (D-0034): the keys sorted by byte value, each NUL-terminated, the list ended by one more NUL; VIX_E_BUFFER_TOOSMALL with the required length, the buffer untouched, when it does not fit. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL."
+      "known_differences": "None found (D-0034): the keys sorted by byte value, each NUL-terminated, the list ended by one more NUL; over NBDSSL and NBD the list the disk's ESXi host gives at every call, each link's own keys with the top link first, as the reference returns it (D-A013, NET-A004); VIX_E_BUFFER_TOOSMALL with the required length, the buffer untouched, when it does not fit. Unknown handle: VIX_E_INVALID_HANDLE, as in the reference for NULL."
     },
     {
       "name": "VixDiskLib_Create", "version": "VIXDISKLIB_1.0", "exported": true,

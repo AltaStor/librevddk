@@ -365,12 +365,16 @@ same bytes and allocated the same space (HOTADD-A004).
   writes. A HotAdd write needs the disk to be identified by its disk ID and
   always needs the worker's LVM restricted, unless LVM is not installed
   (`README.md`, "Writing").
-- **vCenter privileges for writes** (HOTADD-A009). A role made for one
-  library may not be enough for the other:
-  - LibreVDDK needs Browse datastore and Low level file operations over
-    every transport; VMware's library wrote without them.
-  - Over HotAdd, VMware's library also needs Allow disk access, because it
-    asks for the NFC write ticket before the attach; LibreVDDK does not.
+- **vCenter privileges for writes** (HOTADD-A009, NBD-A007). Over NBDSSL and
+  NBD both libraries need Allow disk access and nothing else; LibreVDDK up
+  to 26.12.24 needed two Datastore privileges as well. Over HotAdd a role
+  made for one library may not be enough for the other:
+  - LibreVDDK needs Browse datastore and Low level file operations;
+    VMware's library wrote without them.
+  - VMware's library also needs Allow disk access, because it asks for the
+    NFC write ticket before the attach; LibreVDDK does not.
+
+  A missing privilege is reported differently:
   - Without Allow disk access, `Open` over NBDSSL answers 13 with LibreVDDK
     and 1 with VMware's library.
   - Without Remove disk, the disk stays attached to the worker with both
