@@ -191,7 +191,7 @@ LibreVDDK refuses (CONTRACT.md §37, D-A001 to D-A004).
 
 ## Build and test
 
-All builds run in a pinned AlmaLinux 8 container under rootless Podman, on Linux or in WSL2
+All builds run in a pinned AlmaLinux 8 container under rootless Podman (or Docker), on Linux or in WSL2
 (CONTRACT.md §82). In the source tree:
 
 ```sh
