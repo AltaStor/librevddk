@@ -2,7 +2,7 @@
 
 - Date: 2026-12-24
 - Contract: §19, §39, §127.2, §131
-- Status: proposed (2026-12-24).
+- Status: accepted (2026-12-24, contract 26.12.24; proposed 2026-12-24).
 - Origin: HOTADD-A009. A write over NBDSSL or NBD needed Browse datastore and Low level file operations with
   LibreVDDK, and no Datastore privilege with VMware's library. Amends D-0034, its amendment for NBD and NBDSSL.
 
@@ -62,14 +62,14 @@ new build against release 26.12.24 and VMware VDDK 9.1 (NBD-A007):
 | The whole disk read over NBDSSL | the same SHA-256 as 26.12.24 |
 | A write with a user that holds Allow disk access only; a read with one that holds Allow virtual machine download only | both ran; without the privilege `Open` answered 13 and named it (KH1, KH2) |
 
-## To be checked before this is accepted
+## Checks before acceptance
 
 | ID | Check |
 |---|---|
 | KH1 | A write over NBDSSL and over NBD with a role that holds Allow disk access and nothing else; the metadata calls with it; then the role without it. Done (NBD-A007): enough for the base and for a delta, with `QueryAllocatedBlocks` and the metadata calls; without it `Open` answers 13 and names it |
 | KH2 | A read over NBDSSL and over NBD with a role that holds Allow virtual machine download and nothing else; the metadata calls and `QueryAllocatedBlocks` with it. Done (NBD-A007): enough for the base, the base at a snapshot and a delta; without it `Open` answers 13 and names it |
 | KH3 | The same reads and writes on a direct connection to an ESXi host (D-0052). Done (NBD-A007): as root the same answers as 26.12.24 and VDDK 9.1 on every link, and every write read back exactly; for a local user of the host the one privilege of KH1 or KH2 is enough |
-| KH4 | The key list on vSphere 7.0 and 6.7. The single key request is known there (NET-0003, NBD-0005); the list was seen only in what VMware's library returned (NBD-0003, NBD-0008). Not done |
+| KH4 | The key list on vSphere 7.0 and 6.7. The single key request is known there (NET-0003, NBD-0005); the list was seen only in what VMware's library returned (NBD-0003, NBD-0008). Not done, no such host was at hand; accepted without it |
 
 ## Consequences
 

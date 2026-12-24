@@ -6,14 +6,25 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
-## Unreleased
+## v26.12.25
+
+Programs that use NBDSSL or NBD need fewer vCenter privileges, and their
+`Open` is faster (D-A013). Over these transports a write needs only Allow
+disk access, and a read only Allow virtual machine download. A role made
+for 26.12.24 keeps working. HotAdd and its privileges are unchanged.
+`WriteMetadata`, `Shrink` and `Defragment` no longer fail with 6 on a disk
+open for writing: they answer as VMware's library does (D-A015). The
+exported interface (ABI), the headers, the configuration keys and every
+default are unchanged. The Linux kits have new file names, which matters to
+scripts that download them (D-A014). The Go version of this release is
+`v0.26.1225`.
 
 ### Changes
 
-- **Over NBDSSL and NBD the disk's ESXi host describes the disk** (D-A013,
-  proposed). `Open` no longer downloads the disk's descriptors through
-  vCenter's datastore file service: `GetInfo` comes from eight descriptor
-  keys the host answers in the disk's NFC session, and `ReadMetadata` and
+- **Over NBDSSL and NBD the disk's ESXi host describes the disk** (D-A013).
+  `Open` no longer downloads the disk's descriptors through vCenter's
+  datastore file service: `GetInfo` comes from eight descriptor keys
+  the host answers in the disk's NFC session, and `ReadMetadata` and
   `GetMetadataKeys` ask the host at every call, as VMware's library does.
   HotAdd is unchanged.
   - **Fewer vCenter privileges.** A write over NBDSSL or NBD needs Allow
