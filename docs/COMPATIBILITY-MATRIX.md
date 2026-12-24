@@ -98,13 +98,13 @@ and was not compared with VMware's library.
 | What | HotAdd | NBDSSL | NBD | Records |
 |---|---|---|---|---|
 | Through vCenter: a thick flat base disk, thin disks, the current SEsparse delta of a VM with a snapshot | verified: data read back exactly, the same bytes and space as VMware's library | verified (same check) | verified (same check) | HOTADD-A002, HOTADD-A004, NBD-A001 |
-| Signing in to an ESXi host directly | not used (D-0052): the open moves on to the next listed transport | verified | verified | NBD-A002 |
+| Signing in to an ESXi host directly | not used (D-0052): the open moves on to the next listed transport | verified | verified | NBD-A002, NBD-A007 |
 | Refusals: a snapshot named, a file lower in the chain, a running VM, writes off | verified (13, or 6 with writes off) | verified | verified | HOTADD-A002, NBD-A001 |
 | A datastore that fills | the worker VM stops with either library; the free-space check refuses beforehand | 8, as VMware's library | 8 | HOTADD-A003, HOTADD-A008, NBD-A001 |
 | Host and device failures: device offline or removed, the connection cut | VMware's library answers 7 and 8 (HOTADD-A001); LibreVDDK gives the same codes in unit tests, not yet run live | the connection cut: 14009, as VMware's library; Flush and Close report the error | as NBDSSL | HOTADD-A001, NBD-A001 |
 | A kill at every journaled step, then Cleanup | verified: detached, nothing left | not applicable (nothing attached) | not applicable | HOTADD-A006 |
 | Written images that LVM or MD could claim | LVM: refused without a filter, nothing claimed with one; MD: see SECURITY.md | not applicable | not applicable | HOTADD-A007 |
-| A vCenter user with only the privileges a write needs, then with each removed | verified: the write runs, each refusal names the privilege | verified (same check): Allow disk access only, since D-A013 | the write verified, no refusal run | HOTADD-A009, NBD-A007 |
+| A vCenter user with only the privileges a write needs, then with each removed | verified: the write runs, each refusal names the privilege | verified (same check): Allow disk access only, since D-A013; the same for a local user of an ESXi host | the write verified, no refusal run | HOTADD-A009, NBD-A007 |
 | A restore by AltaStor Backup & Replication v26.11: a full backup written onto the current disk of a powered-off VM | not tested | a backup taken afterwards gives the image that was restored | as NBDSSL | NBD-A003 |
 
 Not tested yet: NFS v3 and NFS 4.1 datastores (the attach and power-on

@@ -11,8 +11,8 @@
   - the VM vm1, powered off: one 10 GiB thin flat disk `[datastore1] vm1/vm1.vmdk` on VMFS, with two snapshots taken
     for the test, so three links: the base, the middle delta at the second snapshot, the top delta as the current
     disk;
-  - the programs on a Linux machine outside vSphere, with the administrator's account except in "Roles with one
-    privilege".
+  - the programs on a Linux machine outside vSphere, through vCenter with the administrator's account, except in
+    "Roles with one privilege" and "A direct connection to the ESXi host".
 - **Consumers:** `vixmeta` and `vixcopy` (`--no-read --query-allocated`), each built once for each library; the write
   program of HOTADD-A009; a small program for the content ID (NET-A004).
 - **Date:** 2026-12-24. **Evidence:** every program's output and summary and the libraries' logs, kept privately.
@@ -107,16 +107,59 @@ disk it opened it again read-only, and that open was refused with 13, naming
 `VirtualMachine.Provisioning.GetVmFiles`, as in the last row above. Every call on the disk open for writing had
 returned 0. The expectation was wrong, not the library: a program that also reads the disk needs both privileges.
 
+## A direct connection to the ESXi host (KH3)
+
+The programs signed in to the host as root and named the VM and its snapshots by the host's own IDs. The chain was
+again the base and two new snapshots. The host was managed by its vCenter during the test.
+
+| Check | Candidate against 26.12.24 | Candidate against VDDK 9.1 |
+|---|---|---|
+| `vixmeta` on each link, over NBDSSL and NBD | byte-identical, 6 of 6 | byte-identical, 6 of 6 |
+| `GetInfo` and `QueryAllocatedBlocks` on each link, over NBDSSL and NBD | equal, 6 of 6 | equal, 6 of 6 |
+
+| Written disk | Over | Program | Result |
+|---|---|---|---|
+| the base | NBDSSL, NBD | the write program | every call 0, read back exactly |
+| the base | NBDSSL | the same with `QueryAllocatedBlocks` | the host's map, 18 blocks |
+| the base | NBDSSL, NBD | the metadata program | every call 0; the new content ID after the write and in a new read-only open |
+| the top delta | NBDSSL, NBD | the write program | every call 0, read back exactly |
+| the top delta | NBDSSL | the metadata program | as on the base |
+
+`Open` gains little here, because the host serves the descriptors itself: 0.06 to 0.07 s for every link, where 26.12.24
+took 0.07 s for the base and 0.09 s for the top delta.
+
+After the snapshots were removed, the whole disk read over NBDSSL on this connection gave the hash above.
+
+**A local user with one privilege.** The cases of "Roles with one privilege", signed in to the host as a temporary
+local user that held one test role and nothing else, given at the host's root folder and propagating:
+
+| Role | Candidate | 26.12.24, NBDSSL | VDDK 9.1, NBDSSL |
+|---|---|---|---|
+| Allow disk access | writes of the base over NBDSSL and NBD, of a delta over NBDSSL, `QueryAllocatedBlocks` and the metadata program: every call on the disk open for writing 0, read back exactly | the write 0, read back exactly, but `GetInfo` **without UUID and with an unknown adapter type** | the write 0, read back exactly |
+| Allow disk access, Browse datastore, Low level file operations | not run | the same with a complete `GetInfo` | not run |
+| Allow virtual machine download | reads of the base over NBDSSL and NBD, `QueryAllocatedBlocks`, `vixmeta` on the base, the base at a snapshot and the delta: every call 0 | the read 0, `GetInfo` incomplete as above | the read 0 |
+| both | the metadata program with its read-only open at the end: every call 0 | not run | not run |
+
+The candidate refused as through vCenter: `Open` answered 13, and the log named the privilege, for a write with no
+privilege, with the two Datastore privileges and with Allow virtual machine download, and for a read with no privilege
+and with Allow disk access. VMware's library answered 1 to a write and to a read with no privilege.
+
+**26.12.24 does not notice the missing privileges on a host.** The host's file service answered 401 to the descriptor
+download. Through vCenter the library then finds the missing privilege and `Open` answers 13. Here it logged
+`descriptor of … not readable (… 401 Unauthorized); GetInfo uses what is known`, and `Open` returned 0. The candidate
+downloads no descriptor.
+
 ## Not tested
 
-- The two roles given on the VM instead of the vCenter root, and with an encrypted VM.
+- A host without vCenter.
+- The two roles given on the VM instead of the root folder, and with an encrypted VM.
 - `PrepareForAccess` and `EndAccess` with these roles. They need Disable methods and Enable methods (HOTADD-A009).
-- A direct connection to an ESXi host (KH3), and vSphere older than 8.0.3 (KH4).
+- vSphere older than 8.0.3 (KH4).
 - A chain with a missing file, and a host that refuses a key request.
 - The Windows library.
 
 ## Teardown
 
 Every snapshot was removed, and vCenter lists none. The disk is the base file again, with its original bytes: read
-whole after the last role test, it gave the hash above with both libraries. The permission, the role and the user were
-removed, and vCenter lists none of them.
+whole with the candidate after the last test, it gave the hash above. The permissions, the roles and the users were
+removed: vCenter lists none of them, and the host has the users, roles and permissions it had before the test.

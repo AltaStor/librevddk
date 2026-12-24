@@ -22,14 +22,21 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
     are no longer needed for them; HotAdd still needs both. Tested with
     users that held nothing else (NBD-A007). Keep the two in a role that
     an older LibreVDDK also uses.
-  - **`Open` is faster:** 0.09 s where 26.12.24 took 0.5 s for a disk
-    without snapshots and 1.3 s for one with two (NBD-A007).
+  - **A complete `GetInfo` for such a user on an ESXi host.** Signed in to
+    a host directly without the two Datastore privileges, versions up to
+    26.12.24 open the disk with only a log line, and `GetInfo` has no UUID
+    and an unknown adapter type.
+  - **`Open` is faster** through vCenter: 0.09 s where 26.12.24 took 0.5 s
+    for a disk without snapshots and 1.3 s for one with two. Signed in to
+    an ESXi host directly the gain is 0.03 s at most (NBD-A007).
   - **The answers are the same** as 26.12.24's and as VMware VDDK 9.1's on
     every disk compared, with one exception that follows VMware's library:
     `ReadMetadata` of `longContentID` on a handle that has written answers
     the new content ID, where 26.12.24 answered the one read before the
     write.
   - vCenter logs no file download for such an `Open`.
+  - Tested on vSphere 8.0.3 only. On 6.7 and 7.0 the request for the list
+    of keys (`GetMetadataKeys`) has not been run.
 - The open timing line of NBDSSL and NBD has the step `keys` where it had
   `descriptors`.
 
@@ -37,7 +44,8 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 
 - NET-A004 records the NFC message for the list of a disk's descriptor
   keys and the host's answers for a snapshot chain; NBD-A007 the comparison
-  with 26.12.24 and VMware VDDK 9.1, and the roles with one privilege.
+  with 26.12.24 and VMware VDDK 9.1, through vCenter and signed in to an
+  ESXi host, and the roles with one privilege on both.
 - The runtime kit's README lists the privileges for each transport, and
   KNOWN-DIFFERENCES compares them with VMware's library.
 - The contract's LibreVDDK document version is 26.12.24 (§19, §39, §131).

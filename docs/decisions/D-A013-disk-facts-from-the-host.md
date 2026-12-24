@@ -68,16 +68,20 @@ new build against release 26.12.24 and VMware VDDK 9.1 (NBD-A007):
 |---|---|
 | KH1 | A write over NBDSSL and over NBD with a role that holds Allow disk access and nothing else; the metadata calls with it; then the role without it. Done (NBD-A007): enough for the base and for a delta, with `QueryAllocatedBlocks` and the metadata calls; without it `Open` answers 13 and names it |
 | KH2 | A read over NBDSSL and over NBD with a role that holds Allow virtual machine download and nothing else; the metadata calls and `QueryAllocatedBlocks` with it. Done (NBD-A007): enough for the base, the base at a snapshot and a delta; without it `Open` answers 13 and names it |
-| KH3 | The same reads and writes on a direct connection to an ESXi host (D-0052). Not done |
+| KH3 | The same reads and writes on a direct connection to an ESXi host (D-0052). Done (NBD-A007): as root the same answers as 26.12.24 and VDDK 9.1 on every link, and every write read back exactly; for a local user of the host the one privilege of KH1 or KH2 is enough |
 | KH4 | The key list on vSphere 7.0 and 6.7. The single key request is known there (NET-0003, NBD-0005); the list was seen only in what VMware's library returned (NBD-0003, NBD-0008). Not done |
 
 ## Consequences
 
 - Over NBDSSL and NBD a write needs Allow disk access alone and a read Allow virtual machine download alone (KH1,
   KH2). A role made for VMware's library is enough for a write. Neither privilege replaces the other, so a program
-  that writes a disk and then opens it read-only needs both.
+  that writes a disk and then opens it read-only needs both. The same holds for a local user of an ESXi host (KH3).
+- On a direct connection to an ESXi host, a user without the Datastore privileges no longer gets an incomplete
+  `GetInfo`. 26.12.24 did not recognize the refused download as a missing privilege there: `Open` returned 0, and
+  `GetInfo` had no UUID and an unknown adapter type (NBD-A007).
 - `Open` over NBDSSL and NBD makes no request to vCenter between the lookup of the disk and the ticket. In the lab it
-  took 0.4 s less for each link of the chain.
+  took 0.4 s less for each link of the chain. On a direct connection to the ESXi host, which serves its files much
+  faster, it took 0.01 s less for each link.
 - vCenter logs no file download for an `Open` over NBDSSL or NBD (gap G2 of LOG-0001).
 - A chain with a missing file is refused by the host when it opens the disk, and `Open` answers 13. Until now the
   descriptor walk found it and `Open` over NBDSSL or NBD answered 1. Not tested.

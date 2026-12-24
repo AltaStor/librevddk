@@ -433,7 +433,9 @@ one-time NFC ticket:
 | reading | Virtual machine > Provisioning > Allow virtual machine download (`VirtualMachine.Provisioning.GetVmFiles`) |
 | writing | Virtual machine > Provisioning > Allow disk access (`VirtualMachine.Provisioning.DiskRandomAccess`) |
 
-- Each was tested with a user that held nothing else (vSphere 8.0.3, VMFS).
+- Each was tested with a user that held nothing else (vSphere 8.0.3, VMFS),
+  through vCenter and signed in to an ESXi host directly, there with a role
+  assigned to a local user at the host's root.
   It covers all that is done with the open disk: its data, `GetInfo`, the
   metadata calls and `QueryAllocatedBlocks`. Without it `Open` fails with 13
   and names the privilege.
