@@ -6,6 +6,25 @@ kept in the [VERSION](VERSION) file.
 OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 [docs/RELEASE-NOTES-0.7.5.md](docs/RELEASE-NOTES-0.7.5.md).
 
+## Unreleased
+
+Only the build containers change (D-A016, proposed). The library's code is
+the one of 26.12.25.
+
+### Changes
+
+- **The build containers also run under Docker.** `tools/container/run.sh`
+  uses Podman when it is installed and Docker otherwise;
+  `OPENVIX_ENGINE=podman` or `OPENVIX_ENGINE=docker` chooses one. The kits
+  are the same under both.
+- **A build image made later gives the same Linux library.** The EL8 image
+  pins GCC, binutils, the C library headers, tar and gzip by version. Before,
+  it took the newest packages on the day it was built.
+
+### Documentation
+
+- The contract's LibreVDDK document version is 26.12.25.1 (§82).
+
 ## v26.12.25
 
 Programs that use NBDSSL or NBD need fewer vCenter privileges, and their

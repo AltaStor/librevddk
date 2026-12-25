@@ -191,8 +191,8 @@ LibreVDDK refuses (CONTRACT.md §37, D-A001 to D-A004).
 
 ## Build and test
 
-All builds run in a pinned AlmaLinux 8 container under rootless Podman (or Docker), on Linux or in WSL2
-(CONTRACT.md §82). In the source tree:
+All builds run in a pinned AlmaLinux 8 container under rootless Podman or Docker, on Linux or in WSL2
+(CONTRACT.md §82, D-A016). In the source tree:
 
 ```sh
 tools/container/run.sh make check          # the full gate: format, vet, unit and race tests,
@@ -209,6 +209,10 @@ that cache once, for example:
 ```sh
 OPENVIX_NETWORK=1 tools/container/run.sh env GOPROXY=https://proxy.golang.org go mod download
 ```
+
+The runner uses Podman when it is installed and Docker otherwise; `OPENVIX_ENGINE=podman` or
+`OPENVIX_ENGINE=docker` chooses one. Under Docker the files in `build/` belong to root, so remove them with
+`tools/container/run.sh make clean`, also before a change to Podman.
 
 The library lands in `build/lib/`: `libvixDiskLib.so.8.0.3` plus the `.so.8` and `.so` links.
 `make runtime` and `make devkit` build the kits from a committed tree: the runtime kit holds what

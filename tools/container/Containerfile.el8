@@ -1,17 +1,19 @@
 # Copyright 2026 Andrija Panic and the OpenVDDK contributors
+# Copyright 2026 Norvitex OU (AltaStor.com) (modifications)
 # SPDX-License-Identifier: Apache-2.0
 #
 # Build and test environment for the libvixDiskLib compatibility library.
 #
 # glibc 2.28 (EL8) is the compatibility floor: artifacts built here run on
 # EL8, EL9, EL10, Ubuntu 20.04+ and other glibc >= 2.28 userspaces.
-# Every input is pinned: base image by digest, the packages that shape the
-# library and the kits (compiler, linker, C library headers, tar, gzip) by
-# version, and the Go toolchain by SHA-256. glibc, tar and gzip stay at the
-# versions of the base image, so dnf does not upgrade them. Without these pins
-# dnf installs whatever the mirrors carry on the day the image is built, and a
-# later image builds a different library from the same commit.
-# The resulting image ID and its RPM manifest are recorded by run.sh.
+#
+# Pinned (D-A016): the base image by digest, the Go toolchain by SHA-256, and by version the packages that shape
+# the library and the kits: compiler, linker, C library headers, tar and gzip.
+# Without the package pins a later image builds a different library from the same commit.
+# glibc, tar and gzip stay at the versions of the base image, so dnf does not upgrade them.
+# The other packages, such as make and git-core, are the newest on the day the image is built.
+# They compile, link and pack nothing, but the RPM manifest digest differs when they do.
+# The resulting image ID and its RPM manifest are recorded by run.sh and make env-report.
 
 FROM docker.io/library/almalinux@sha256:158fba66c3434c58d07fb48cb6f19e3da84a7d9494cb07774d5d36a746136dce
 
