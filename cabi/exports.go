@@ -431,30 +431,41 @@ func ovx_go_read_metadata(disk C.uintptr_t, key *C.char, buf *C.char, bufLen C.s
 	return code(vix.OK)
 }
 
-// Kinds of write-path call for ovx_go_write_denied.
-const (
-	writeSync  = 0 // VixDiskLib_Write
-	writeAsync = 1 // VixDiskLib_WriteAsync
-	writeOther = 2 // WriteMetadata, Shrink, Defragment
-)
-
-// ovx_go_write_denied answers WriteMetadata, Shrink and Defragment, which
-// change a disk and stay unsupported (D-0027, D-A001): a read-only handle gets
-// VIX_E_FILE_READ_ONLY, as the reference answers (A15), and a handle open for
-// writing VIX_E_NOT_SUPPORTED.
+// ovx_go_write_metadata implements VixDiskLib_WriteMetadata (D-A015). A NULL key or value is VIX_E_INVALID_ARG on every
+// open handle, a read-only one included, as the reference answers (NET-A005).
 //
-//export ovx_go_write_denied
-func ovx_go_write_denied(disk C.uintptr_t, kind C.int) C.uint64_t {
+//export ovx_go_write_metadata
+func ovx_go_write_metadata(disk C.uintptr_t, key, val *C.char) C.uint64_t {
 	if !core.LookupDisk(uint64(disk)) {
 		return code(vix.EInvalidHandle)
 	}
-	if kind != writeOther && core.WriteModeMixed(uint64(disk), kind == writeAsync) {
-		return code(vix.EAsyncMixedMode)
+	if key == nil || val == nil {
+		return code(vix.EInvalidArg)
 	}
-	if core.IsWritable(uint64(disk)) {
-		return code(vix.ENotSupported)
+	if err := core.WriteMetadata(uint64(disk), C.GoString(key), C.GoString(val)); err != nil {
+		return result(err)
 	}
-	return code(vix.EFileReadOnly)
+	return code(vix.OK)
+}
+
+// ovx_go_shrink implements VixDiskLib_Shrink: nothing to do on a datastore's disk (D-A015).
+//
+//export ovx_go_shrink
+func ovx_go_shrink(disk C.uintptr_t) C.uint64_t {
+	if err := core.Shrink(uint64(disk)); err != nil {
+		return result(err)
+	}
+	return code(vix.OK)
+}
+
+// ovx_go_defragment implements VixDiskLib_Defragment, as ovx_go_shrink does Shrink.
+//
+//export ovx_go_defragment
+func ovx_go_defragment(disk C.uintptr_t) C.uint64_t {
+	if err := core.Defragment(uint64(disk)); err != nil {
+		return result(err)
+	}
+	return code(vix.OK)
 }
 
 // ovx_go_write implements VixDiskLib_Write from consumer memory buf (D-A001).

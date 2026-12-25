@@ -137,20 +137,32 @@ file listed here.
 |---|---|---|---|
 | internal/core/core.go:1030 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | a Read failed: the device returned an I/O error (7, as the reference), the device went away (1, as the reference), the range is outside the disk (catalogue S1, S2; HOTADD-0023) |
 | internal/core/core.go:1027 | WARN | `Read %d sectors at %d of %s failed: error %d (%s): %v` | the same over NBD or NBDSSL, as an NFC message (it follows `vixDiskLib.nfc.LogLevel`, D-0049) |
-| internal/core/write.go:293 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
-| internal/core/write.go:335 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
+| internal/core/write.go:287 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v%s` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over HotAdd (D-A003): 7 for an I/O error, 8 for ENOSPC, with the note that the datastore is full or the device was removed from the worker |
+| internal/core/write.go:329 | WARN | `Flush of %s failed: error %d (%s): %v; the data written may not be on the datastore` | a Flush failed on a disk open for writing over HotAdd; a buffered write that failed on the device shows here (7) |
 | internal/core/nbd.go:488 | WARN | `The ESXi host ended the NFC session for this disk: it accepted no more transfers. …` | once per disk, after the first read (or ReadAsync) the host ended with SessionComplete, which returns 1: the host's NFC memory is the likely cause; the line says what to do (NBD-0033). On a disk open for writing also for a read the host ended, and not after a failed write or flush (D-A002) |
-| internal/core/write.go:306 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002); for a WriteAsync from a library thread, before its callback (D-A008): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session, for a write in flight when the host ended the session and for every write after it |
-| internal/core/write.go:344 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
+| internal/core/write.go:300 | WARN | `%s %d sectors at %d of %s failed: error %d (%s): %v` | a Write or WriteAsync (the first `%s`) failed on a disk open for writing over NBDSSL or NBD, as an NFC message (D-A002); for a WriteAsync from a library thread, before its callback (D-A008): 8 when the host ran out of space, 7 for another refusal, 14009 for a lost session, for a write in flight when the host ended the session and for every write after it |
+| internal/core/write.go:338 | WARN | `Flush of %s failed: error %d (%s): %v; the data written since the last successful Flush is undefined` | a Flush failed over NBDSSL or NBD, or follows a failed write or flush, whose error it returns (D-A002) |
 | internal/core/async.go:131 | WARN | `ReadAsync %d sectors at %d of %s failed: error %d (%s): %v` | an asynchronous read over NBD or NBDSSL failed (14009 when the NFC connection was lost, as the reference); the callback receives the code |
 | internal/core/nbd.go:153 | LOG | `%s: the NFC session had already ended (%v); nothing to release on the host` | Close over NBD or NBDSSL after a read saw the connection end; Close succeeds |
-| internal/core/nbdwrite.go:279 | WARN | `%s: closing the file after the writes: %v` | Close of a disk open for writing over NBDSSL or NBD, when closing the file or the session fails after the flush (D-A002) |
+| internal/core/nbdwrite.go:313 | WARN | `%s: closing the file after the writes: %v` | Close of a disk open for writing over NBDSSL or NBD, when closing the file or the session fails after the flush (D-A002) |
 | internal/core/core.go:1068 | LOG | `read %d GiB of %s so far: %.0f MiB/s since open; %.0f s of %.0f s spent inside Read` | every 10 GiB read on one handle |
 | internal/core/core.go:1113 | LOG | `%s: %d sectors, adapter %d, %d link(s)` | every GetInfo |
 | internal/core/core.go:1123 | LOG | `%s: %s` (disk, transport) | every GetTransportMode |
 | internal/core/core.go:1158 | LOG | `%s: sectors %d+%d chunk %d: %d block(s), %d sectors in use (the ESXi host's map over NFC)` | every QueryAllocatedBlocks with a non-empty range, answered by the host over NFC as the reference (D-0036, NET-0002) |
 | internal/core/core.go:1162 | LOG | `%s: sectors %d+%d chunk %d: 1 block of %d sectors (%s reports the range as allocated)` (HotAdd, NBDSSL or NBD) | every QueryAllocatedBlocks with a non-empty range when the host's allocation map is not available (D-A012) |
 | internal/core/allocation.go:89 | LOG | `%s: the ESXi host's allocation map is not available over NFC (%v); every range is reported as allocated` | the first QueryAllocatedBlocks on a handle whose NFC query fails (port 902 not reachable, ticket refused for a missing privilege, which the message names, protocol error); the later queries on the handle do not ask the host again (D-0036, D-A012) |
+
+### `VixDiskLib_WriteMetadata`, `Shrink`, `Defragment`
+
+On a disk open for writing (D-A015); a read-only handle or a NULL argument logs nothing.
+
+| Where | Level | Text | When |
+|---|---|---|---|
+| internal/core/metadatawrite.go:64 | LOG | `%s: %q set in the disk's descriptor, %d bytes` | the ESXi host set the key, over NBDSSL or NBD; an NFC message, with the length of the value |
+| internal/core/metadatawrite.go:60 | WARN | `%s: %q was not set: error %d (%s): %v` | the host did not set the key, over NBDSSL or NBD, as an NFC message: 1 when it ended the session over the key or before it, 8 without space, 7 for another refusal, 14009 for a lost session |
+| internal/core/metadatawrite.go:55 | WARN | `%s: %q or its value has a line break, which can leave the disk's descriptor unreadable` | before a key with a line break is sent, over NBDSSL or NBD, as an NFC message; the call goes on, as the reference's does (NET-A005) |
+| internal/core/metadatawrite.go:39 | WARN | `%s: %q is set until the disk is closed and does not reach its descriptor: only NBDSSL and NBD store metadata` | every WriteMetadata over HotAdd, which returns 0 as the reference does |
+| internal/core/metadatawrite.go:99 | WARN | `%s: the call applies to hosted disks only and this disk is on a datastore; %s` | every Shrink (`no space was reclaimed`) and Defragment (`nothing was moved`), which return 0 as the reference does |
 
 ### `VixDiskLib_Close` (Close and the detach)
 
@@ -164,8 +176,8 @@ file listed here.
 | internal/hotadd/hotadd.go:653 | WARN | `HotAdd: %s is no longer the attached disk (it was %s, %d sectors); not released in the guest` | at Close the device name belongs to another device (the disk went away during the session and the name was reused); that device is left alone (SECURITY-REVIEW-0.7.0) |
 | internal/hotadd/hotadd.go:698 | LOG | `HotAdd: detached %s from %s in %s` | detach task finished; the retry lines listed under Open (`internal/vsphere/hostconn.go`) also appear here for the detach |
 | internal/hotadd/hotadd.go:632 | LOG | `HotAdd: close timing for %s: stop-reads=… … total=…` | every Close of a HotAdd disk |
-| internal/core/metadata.go:148 | WARN | `%s: metadata not available: %v` | over HotAdd, the descriptors or the first sector could not be read on the first metadata call (D-0034); the call fails with 1 |
-| internal/core/metadata.go:114 | WARN | `%s: metadata not available from the ESXi host: %v` | over NBD or NBDSSL, the host could not be asked for a metadata value or the list of keys, at any call (D-A013); the call fails with 1 and the next one asks again |
+| internal/core/metadata.go:175 | WARN | `%s: metadata not available: %v` | over HotAdd, the descriptors or the first sector could not be read on the first metadata call (D-0034); the call fails with 1 |
+| internal/core/metadata.go:141 | WARN | `%s: metadata not available from the ESXi host: %v` | over NBD or NBDSSL, the host could not be asked for a metadata value or the list of keys, at any call (D-A013); the call fails with 1 and the next one asks again |
 | internal/vsphere/proxy.go:352 | LOG | `HotAdd: %s: %.3f s from the call to its completion; in vCenter %.3f s queued and %.3f s running (task %s); %.3f s outside the task` | after every attach or detach reconfigure of the worker (P5, HOTADD-0034); no function name |
 | internal/vsphere/proxy.go:355 | LOG | `HotAdd: %s: %.3f s from the call to its completion; vCenter reported no start and end time (task %s)` | the same, when the task's information lacks its times |
 | internal/core/core.go:889 | WARN | `%s: detach failed, the vCenter session is no longer valid; signing in again to finish it` | the session was removed while the disk was open (A4) |
@@ -194,7 +206,7 @@ file listed here.
 | cabi/exports.go:334; go/conn.go (access) | WARN | `%v` (PrepareForAccess or EndAccess) | the call failed. On a connection to an ESXi host both calls fail after signing in, with 20 and the reason `the server is an ESXi host, not vCenter: relocation can be disabled and enabled only through vCenter`, as the reference answers them (D-0052, NET-0005) |
 | cabi/exports.go:351; go/conn.go (Cleanup) | WARN | `%v` (Cleanup) | Cleanup failed |
 | internal/lifecycle/lifecycle.go:145 | LOG | `exit` (Exit) | Exit after a successful Init |
-| cabi/exports.go:531 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
+| cabi/exports.go:542 | WARN | `block was not allocated by this library; not freed` (FreeConnectParams) | a foreign block |
 | cabi/exports.go:157 | WARN | `this call is not supported by this version` (under the call's own name) | CheckRepair, Rename, GetConnectParams and the connection and disk operations this version does not implement |
 
 ## Error texts

@@ -28,6 +28,8 @@ type fakeWriter struct {
 	closed   []string      // "file", "session"
 	failNext error         // the next write fails with this
 	failFl   error         // the next flush fails with this
+	failSet  error         // the next key set fails with this
+	atSet    []int         // requests sent before each key set
 	err      error         // the session's error once it ended
 	entered  chan struct{} // closed when the first write is sent, if set
 	hold     chan struct{} // the reply to the first write waits for it, if set
@@ -39,10 +41,19 @@ func (f *fakeWriter) DDBSet(_ uint64, key, value string) error {
 	if f.err != nil {
 		return f.err
 	}
+	if err := f.failSet; err != nil {
+		f.failSet = nil
+		var he *nfc.HostError
+		if !errors.As(err, &he) {
+			f.err = err // the session is gone
+		}
+		return err
+	}
 	if f.set == nil {
 		f.set = map[string]string{}
 	}
 	f.set[key] = value
+	f.atSet = append(f.atSet, len(f.writes))
 	return nil
 }
 

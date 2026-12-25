@@ -209,6 +209,9 @@ _, err = io.Copy(out, io.NewSectionReader(disk, 0, disk.Size()))
   the disk and `io.EOF`, as `io.ReaderAt` does; a write takes whole sectors of 512 bytes.
 - **Writes** are switched on outside the program, as for a C program (section 12). The zero values read: a disk is
   opened for writing only with `librevddk.OpenWrite`, on a connection made with `Writable: true`.
+- **Metadata.** `Metadata` and `MetadataKeys` read it, and `WriteMetadata` sets a key of a disk open for writing, with
+  the limits of the C call: over HotAdd the value is gone once the disk is closed, and a line break in it can leave
+  a disk that no longer opens (section 12).
 - **Messages** go to `Options.Log`, from the library's goroutines too; without it they go to the library's own log
   file.
 - **One library in the process.** `Init` and `Exit` are for the process, as `InitEx` and `Exit` are. A program
@@ -532,9 +535,22 @@ err = VixDiskLib_Close(disk);
   and `Close` keep returning the first error. On every transport, after an
   error the data written since the last successful `Flush` is undefined:
   run the copy again.
-- **Not provided.** `WriteMetadata`, `Shrink` and `Defragment` return 6 on
-  a disk open for writing and `VIX_E_FILE_READ_ONLY` (11) on a disk opened
-  read-only, as `Write` does there.
+- **Metadata.** `WriteMetadata` adds or changes a key of a disk open for
+  writing. Over NBDSSL and NBD the ESXi host stores it in the disk's
+  descriptor at once. Over HotAdd it returns 0 but the value is gone once
+  the disk is closed, as with VMware's library: open the disk again over
+  NBDSSL to store it.
+  - The text is sent as it is. Keep line breaks out of it: one in a value
+    can leave a disk that no longer opens. Keep `=` out of keys.
+  - An empty key or value, or more than about 8000 bytes together, makes
+    the host end the session: the call returns 1 and the disk has to be
+    opened again. Call `Flush` before `WriteMetadata` so that no data is
+    lost with it.
+- **`Shrink` and `Defragment`** return 0 and change nothing: they apply to
+  hosted disks, not to a disk on a datastore. The progress function is not
+  called.
+- **Read-only.** On a disk opened read-only these three return
+  `VIX_E_FILE_READ_ONLY` (11), as `Write` does.
 
 VMware's library writes without any switch, also at a snapshot and into a
 parent of a snapshot chain (which breaks the chain), and moves writes
@@ -554,7 +570,8 @@ lists every difference for writes.
 | `QueryAllocatedBlocks`, `FreeBlockList` | Provided |
 | `GetMetadataKeys`, `ReadMetadata` | Provided |
 | `GetErrorText`, `FreeErrorText` | Provided |
-| `WriteMetadata`, `Shrink`, `Defragment` | Not provided by design (section 12) |
+| `WriteMetadata` | Provided on a disk open for writing; stored over NBDSSL and NBD only (section 12) |
+| `Shrink`, `Defragment` | Return 0 and change nothing on a disk open for writing, as VMware's library does (section 12) |
 | `GetConnectParams` | Planned: returns `VIX_E_NOT_SUPPORTED` |
 | `Create`, `CreateChild`, `Clone`, `Grow`, `Rename`, `Unlink`, `IsAttachPossible`, `Attach`, `SpaceNeededForClone`, `CheckRepair` | Not provided: these work on local disk files rather than disks of VMs in vSphere; they fail with an error, never with a false success |
 

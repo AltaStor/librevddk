@@ -183,8 +183,15 @@ func TestWriteOnReadOnlyHandle(t *testing.T) {
 	if err := Flush(h); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
-	if IsWritable(h) {
-		t.Fatal("a read-only handle reported writable")
+	for name, call := range map[string]func(uint64) error{
+		"WriteMetadata": func(h uint64) error { return WriteMetadata(h, "toolsVersion", "1") }, "Shrink": Shrink, "Defragment": Defragment,
+	} {
+		if err := call(h); vix.ToCode(err) != vix.EFileReadOnly {
+			t.Errorf("%s: %v, want 11", name, err)
+		}
+		if err := call(h + 1); vix.ToCode(err) != vix.EInvalidHandle {
+			t.Errorf("%s on an unknown handle: %v, want 1000", name, err)
+		}
 	}
 	if err := Write(h+1, 0, 1, unsafe.Pointer(&buf[0])); vix.ToCode(err) != vix.EInvalidHandle {
 		t.Fatalf("Write on an unknown handle: %v", err)

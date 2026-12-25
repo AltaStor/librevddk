@@ -107,7 +107,8 @@ VMware's library also writes where this decision refuses (HOTADD-A001):
 4. **Functions.** `Write`, `WriteAsync` and `Flush` act on a handle open for
    writing. `WriteMetadata`, `Shrink` and `Defragment` stay unsupported:
    a read-only handle answers 11 as before (A15), a handle open for writing
-   answers 6. The functions that create or change disks without an open
+   answers 6. *Amended by D-A015:* on a handle open for writing they answer as
+   the reference does. The functions that create or change disks without an open
    handle stay as D-0027 left them.
 
 5. **The reference package.** The VDDK 9.1 package
@@ -149,7 +150,8 @@ spelled out; §15 names the variables and §49 the reference for writes.
 
 - **D-0027.** `Write`, `WriteAsync` and `Flush` change in the compatibility
   ledger from UNSUPPORTED-BY-DESIGN to PARTIAL, with the conditions of
-  point 1. `WriteMetadata`, `Shrink` and `Defragment` stay unsupported.
+  point 1. `WriteMetadata`, `Shrink` and `Defragment` stay unsupported
+  (until D-A015, which makes them PARTIAL).
 - **Public wording.** README, KNOWN-DIFFERENCES and the guides change "read
   only by design" to: reads; writes to powered-off VMs' current disks, off
   unless switched on outside the program. Done with contract 26.11.24, in the

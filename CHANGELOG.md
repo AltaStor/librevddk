@@ -39,6 +39,24 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
     of keys (`GetMetadataKeys`) has not been run.
 - The open timing line of NBDSSL and NBD has the step `keys` where it had
   `descriptors`.
+- **`WriteMetadata`, `Shrink` and `Defragment` answer as VMware's library**
+  on a disk open for writing (D-A015), compared with VDDK 9.1 on vSphere
+  8.0.3 (NBD-A008). The Windows DLL gave the Linux library's answers over
+  NBDSSL and NBD.
+  - **`WriteMetadata` over NBDSSL and NBD** stores the key in the disk's
+    descriptor.
+  - **`WriteMetadata` over HotAdd** returns 0, but the value is gone once
+    the disk is closed, as with VMware's library. The log warns at every
+    call. To store metadata after a HotAdd copy, open the disk again over
+    NBDSSL.
+  - **Keep line breaks out of metadata.** Neither library checks the text,
+    and a line break in a value can leave a disk that no longer opens.
+    LibreVDDK logs a warning.
+  - **`Shrink` and `Defragment`** return 0 and change nothing, because they
+    apply to hosted disks only. The log says so at every call.
+  - On a disk opened read-only the three still return 11.
+  - **The Go package has `Disk.WriteMetadata`**, with the same rules. It
+    refuses a NUL byte, which C text cannot hold, with `ErrInvalidArg`.
 - **The Linux kits name their platform** (D-A014), as the Windows kits do:
   `librevddk-runtime-<version>-<commit>-linux-x64.tar.gz` and
   `librevddk-devkit-<version>-<commit>-linux-x64.tar.gz`. The directory
@@ -55,10 +73,12 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
   keys and the host's answers for a snapshot chain; NBD-A007 the comparison
   with 26.12.24 and VMware VDDK 9.1, through vCenter and signed in to an
   ESXi host, and the roles with one privilege on both.
+- NET-A005 records what VMware's library does in `WriteMetadata`, `Shrink`
+  and `Defragment`, and NBD-A008 the comparison of both libraries.
 - The runtime kit's README lists the privileges for each transport, and
   KNOWN-DIFFERENCES compares them with VMware's library.
-- The contract's LibreVDDK document version is 26.12.24.1 (§19, §39, §127.1,
-  §129, §131).
+- The contract's LibreVDDK document version is 26.12.25 (§2, §11.3, §19, §37,
+  §39, §127.1, §129, §131).
 
 ## v26.12.24
 

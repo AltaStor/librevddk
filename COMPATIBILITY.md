@@ -13,10 +13,9 @@ On Windows the artifact is `vixDiskLib.dll`, which exports the same functions by
 | Status | Functions |
 |---|---|
 | NOT-YET-INVESTIGATED | 10 |
-| PARTIAL | 21 |
+| PARTIAL | 24 |
 | PLANNED | 1 |
 | SUPPORTED | 8 |
-| UNSUPPORTED-BY-DESIGN | 3 |
 
 Status meanings:
 
@@ -59,14 +58,14 @@ Status meanings:
 | `VixDiskLib_QueryAllocatedBlocks` | VIXDISKLIB_6.7 | yes | partial | hotadd, nbdssl, nbd (read-only) | no | per-disk | `args.queryallocatedblocks-null`, `lab: API probe (HOTADD-0003)` | yes | yes | vixcopy (HOTADD-0003); nbdkit 1.38.5 VDDK plugin (HOTADD-0025) | **PARTIAL** |
 | `VixDiskLib_FreeBlockList` | VIXDISKLIB_6.7 | yes | full | n/a | n/a | any | `args.freeblocklist-null`, `lab: API probe (HOTADD-0003)` | yes | yes | nbdkit 1.38.5 VDDK plugin (HOTADD-0025) | **SUPPORTED** |
 | `VixDiskLib_ReadMetadata` | VIXDISKLIB_1.0 | yes | full | hotadd, nbdssl, nbd (read-only) | no | per-disk | `args.readmetadata-null`, `lab: vixmeta A/B on seven disks (HOTADD-0037)` | no | no | vixmeta (HOTADD-0037) | **SUPPORTED** |
-| `VixDiskLib_WriteMetadata` | VIXDISKLIB_1.0 | yes | none | no (read-only) | no | per-disk | `args.writemetadata-null` | no | no | — | **UNSUPPORTED-BY-DESIGN** |
+| `VixDiskLib_WriteMetadata` | VIXDISKLIB_1.0 | yes | partial | nbdssl, nbd; hotadd for the life of the handle | no | per-disk | `args.writemetadata-null`, `lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)` | no | no | vixedit (NBD-A008) | **PARTIAL** |
 | `VixDiskLib_GetMetadataKeys` | VIXDISKLIB_1.0 | yes | full | hotadd, nbdssl, nbd (read-only) | no | per-disk | `args.getmetadatakeys-null`, `lab: vixmeta A/B on seven disks (HOTADD-0037)` | no | no | vixmeta (HOTADD-0037) | **SUPPORTED** |
 | `VixDiskLib_Create` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.create-null` | no | no | — | **NOT-YET-INVESTIGATED** |
 | `VixDiskLib_CreateChild` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.createchild-null` | no | no | — | **NOT-YET-INVESTIGATED** |
 | `VixDiskLib_Clone` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.clone-null` | no | no | — | **NOT-YET-INVESTIGATED** |
 | `VixDiskLib_Grow` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.grow-null` | no | no | — | **NOT-YET-INVESTIGATED** |
-| `VixDiskLib_Shrink` | VIXDISKLIB_1.0 | yes | none | no (read-only) | not investigated | n/a | `args.shrink-null` | no | no | — | **UNSUPPORTED-BY-DESIGN** |
-| `VixDiskLib_Defragment` | VIXDISKLIB_1.0 | yes | none | no (read-only) | not investigated | n/a | `args.defragment-null` | no | no | — | **UNSUPPORTED-BY-DESIGN** |
+| `VixDiskLib_Shrink` | VIXDISKLIB_1.0 | yes | partial | nbdssl, nbd, hotadd: nothing to do | not investigated | n/a | `args.shrink-null`, `lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)` | no | no | vixedit (NBD-A008) | **PARTIAL** |
+| `VixDiskLib_Defragment` | VIXDISKLIB_1.0 | yes | partial | nbdssl, nbd, hotadd: nothing to do | not investigated | n/a | `args.defragment-null`, `lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)` | no | no | vixedit (NBD-A008) | **PARTIAL** |
 | `VixDiskLib_Rename` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.rename-null` | no | no | — | **NOT-YET-INVESTIGATED** |
 | `VixDiskLib_Unlink` | VIXDISKLIB_1.0 | yes | none | no | not investigated | n/a | `args.unlink-null` | no | no | — | **NOT-YET-INVESTIGATED** |
 | `VixDiskLib_IsAttachPossible` | VIXDISKLIB_1.3 | yes | none | no | not investigated | n/a | `args.isattachpossible-null` | no | no | — | **NOT-YET-INVESTIGATED** |
@@ -289,7 +288,8 @@ The reference library also exports 3 further internal functions that no public d
 `VixError VixDiskLib_WriteMetadata(VixDiskLibHandle diskHandle, const char *key, const char *val)`
 
 - Ownership: Arguments are borrowed for the call.
-- Known differences: Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED.
+- Known differences: Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing (D-A015): over NBDSSL and NBD the ESXi host sets the key in the descriptor of the disk's top file; over HotAdd the value lasts until Close and does not reach the disk, as in the reference, and the log says so. The text is not checked, as in the reference: a line break can leave the descriptor unreadable. NULL key or value: VIX_E_INVALID_ARG. When the host ends the session over a key, Flush and Close return an error if data was not flushed, where the reference returns 0.
+- Windows: Over NBDSSL and NBD as on Linux, with the same answers and the same descriptor (NBD-A008).
 
 ### `VixDiskLib_GetMetadataKeys`
 
@@ -326,13 +326,15 @@ The reference library also exports 3 further internal functions that no public d
 
 `VixError VixDiskLib_Shrink(VixDiskLibHandle diskHandle, VixDiskLibProgressFunc progressFunc, void *progressCallbackData)`
 
-- Known differences: Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED.
+- Known differences: Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing: VIX_OK with nothing done and no progress call, as in the reference, which shrinks hosted disks only (D-A015, NET-A005); the log says that nothing was changed.
+- Windows: As on Linux over NBDSSL and NBD (NBD-A008).
 
 ### `VixDiskLib_Defragment`
 
 `VixError VixDiskLib_Defragment(VixDiskLibHandle diskHandle, VixDiskLibProgressFunc progressFunc, void *progressCallbackData)`
 
-- Known differences: Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED.
+- Known differences: Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing: VIX_OK with nothing done and no progress call, as in the reference, which defragments hosted disks only (D-A015, NET-A005); the log says that nothing was changed.
+- Windows: As on Linux over NBDSSL and NBD (NBD-A008).
 
 ### `VixDiskLib_Rename`
 

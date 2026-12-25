@@ -266,9 +266,10 @@
       "name": "VixDiskLib_WriteMetadata", "version": "VIXDISKLIB_1.0", "exported": true,
       "signature": "VixError VixDiskLib_WriteMetadata(VixDiskLibHandle diskHandle, const char *key, const char *val)",
       "ownership": "Arguments are borrowed for the call.",
-      "status": "UNSUPPORTED-BY-DESIGN", "semantics": "none", "managed_disk": "no (read-only)", "hosted_disk": "no", "thread_safety": "per-disk",
-      "differential_tests": ["args.writemetadata-null"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "",
-      "known_differences": "Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED."
+      "status": "PARTIAL", "semantics": "partial", "managed_disk": "nbdssl, nbd; hotadd for the life of the handle", "hosted_disk": "no", "thread_safety": "per-disk",
+      "differential_tests": ["args.writemetadata-null", "lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "vixedit (NBD-A008)",
+      "known_differences": "Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing (D-A015): over NBDSSL and NBD the ESXi host sets the key in the descriptor of the disk's top file; over HotAdd the value lasts until Close and does not reach the disk, as in the reference, and the log says so. The text is not checked, as in the reference: a line break can leave the descriptor unreadable. NULL key or value: VIX_E_INVALID_ARG. When the host ends the session over a key, Flush and Close return an error if data was not flushed, where the reference returns 0.",
+      "windows": "Over NBDSSL and NBD as on Linux, with the same answers and the same descriptor (NBD-A008)."
     },
     {
       "name": "VixDiskLib_GetMetadataKeys", "version": "VIXDISKLIB_1.0", "exported": true,
@@ -314,17 +315,19 @@
       "name": "VixDiskLib_Shrink", "version": "VIXDISKLIB_1.0", "exported": true,
       "signature": "VixError VixDiskLib_Shrink(VixDiskLibHandle diskHandle, VixDiskLibProgressFunc progressFunc, void *progressCallbackData)",
       "ownership": "",
-      "status": "UNSUPPORTED-BY-DESIGN", "semantics": "none", "managed_disk": "no (read-only)", "hosted_disk": "not investigated", "thread_safety": "n/a",
-      "differential_tests": ["args.shrink-null"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "",
-      "known_differences": "Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED."
+      "status": "PARTIAL", "semantics": "partial", "managed_disk": "nbdssl, nbd, hotadd: nothing to do", "hosted_disk": "not investigated", "thread_safety": "n/a",
+      "differential_tests": ["args.shrink-null", "lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "vixedit (NBD-A008)",
+      "known_differences": "Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing: VIX_OK with nothing done and no progress call, as in the reference, which shrinks hosted disks only (D-A015, NET-A005); the log says that nothing was changed.",
+      "windows": "As on Linux over NBDSSL and NBD (NBD-A008)."
     },
     {
       "name": "VixDiskLib_Defragment", "version": "VIXDISKLIB_1.0", "exported": true,
       "signature": "VixError VixDiskLib_Defragment(VixDiskLibHandle diskHandle, VixDiskLibProgressFunc progressFunc, void *progressCallbackData)",
       "ownership": "",
-      "status": "UNSUPPORTED-BY-DESIGN", "semantics": "none", "managed_disk": "no (read-only)", "hosted_disk": "not investigated", "thread_safety": "n/a",
-      "differential_tests": ["args.defragment-null"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "",
-      "known_differences": "Unsupported by design (D-0027, D-A001). Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as the reference answers on a read-only handle (A15, D-0023). A handle open for writing: VIX_E_NOT_SUPPORTED."
+      "status": "PARTIAL", "semantics": "partial", "managed_disk": "nbdssl, nbd, hotadd: nothing to do", "hosted_disk": "not investigated", "thread_safety": "n/a",
+      "differential_tests": ["args.defragment-null", "lab: vixedit A/B over NBD, NBDSSL and HotAdd (NBD-A008)"], "app_uses": "no", "app_exercised": false, "external_consumer_exercised": "vixedit (NBD-A008)",
+      "known_differences": "Unknown handle: VIX_E_INVALID_HANDLE. A read-only handle: VIX_E_FILE_READ_ONLY (11), as in the reference. A disk open for writing: VIX_OK with nothing done and no progress call, as in the reference, which defragments hosted disks only (D-A015, NET-A005); the log says that nothing was changed.",
+      "windows": "As on Linux over NBDSSL and NBD (NBD-A008)."
     },
     {
       "name": "VixDiskLib_Rename", "version": "VIXDISKLIB_1.0", "exported": true,

@@ -178,12 +178,6 @@ func writableAfter(writable []transport.Mode, m transport.Mode) []transport.Mode
 	return nil
 }
 
-// IsWritable reports whether h is a disk handle open for writing.
-func IsWritable(h uint64) bool {
-	d, ok := disks.Get(h)
-	return ok && !d.readOnly
-}
-
 // Write implements VixDiskLib_Write. The checks run in the reference's order: the handle, the I/O mode of the
 // handle's earlier writes, read-only, then the arguments. A write past the end is refused before anything is sent,
 // its part inside the disk included (NET-A002).

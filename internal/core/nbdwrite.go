@@ -44,8 +44,8 @@ func (s nfcSession) WriteStart(handle, off uint64, data []byte) (writeReply, err
 	return o, nil
 }
 
-// errSessionEnded answers every call after the host ended the session of a disk open for writing (D-A002).
-var errSessionEnded = errors.New("the NFC session ended after a failed write; the data written since the last successful Flush is undefined")
+// errSessionEnded answers every call after the session of a disk open for writing has ended (D-A002).
+var errSessionEnded = errors.New("the NFC session has ended; any data written since the last successful Flush is undefined")
 
 // nbdWrite is the state of a disk open for writing over NBDSSL or NBD.
 type nbdWrite struct {
@@ -59,6 +59,8 @@ type nbdWrite struct {
 	cidSet   bool       // the new content ID is set (before the first write)
 	ended    bool       // the host ended the session after a failed write, or the session was lost
 	firstErr error      // the first failed write or flush; Flush and Close return it
+	dirty    bool       // data was sent since the last successful flush
+	idleEnd  bool       // the session ended over a descriptor key with no such data, so Flush and Close have no loss to report
 
 	qmu     sync.Mutex    // the queue of asynchronous writes
 	queued  []queuedWrite // accepted and not yet sent, in the order they were accepted
@@ -182,6 +184,7 @@ func (w *nbdWrite) finish(sent []writeReply, err error) error {
 // call: the requests sent before it stay in flight.
 func (w *nbdWrite) send(p []byte, off int64, sent *[]writeReply) error {
 	if w.ended {
+		w.idleEnd = false // this write is lost, and Flush and Close say so
 		return errSessionEnded
 	}
 	if !w.cidSet {
@@ -200,6 +203,7 @@ func (w *nbdWrite) send(p []byte, off int64, sent *[]writeReply) error {
 		if err != nil {
 			return err
 		}
+		w.dirty = true
 		*sent = append(*sent, r)
 	}
 	return nil
@@ -220,6 +224,29 @@ func (w *nbdWrite) failed(err error) {
 	}
 }
 
+// setKey sets a descriptor key with no write in flight: every write accepted before it has its replies. As the
+// reference, it leaves the content ID alone (NET-A005). A refusal that leaves the session working is the call's result
+// only. When the host ends the session over the key, Flush and Close return 0 as the reference's do, unless data was
+// sent since the last successful flush: that data is undefined, as after a failed write (D-A002).
+func (w *nbdWrite) setKey(key, value string) error {
+	w.io.Lock()
+	defer w.io.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.ended {
+		return w.endedErr()
+	}
+	err := w.s.DDBSet(w.handle, key, value)
+	if err != nil && w.s.Err() != nil {
+		w.idleEnd = !w.dirty && w.firstErr == nil
+		w.ended = true
+		if !w.idleEnd {
+			w.failed(err)
+		}
+	}
+	return err
+}
+
 // flush sends the flush message and waits for its reply. After a failed write or flush it returns that error: the
 // data written before it may not be stored, whatever later flushes answer.
 func (w *nbdWrite) flush() error {
@@ -231,6 +258,9 @@ func (w *nbdWrite) flush() error {
 }
 
 func (w *nbdWrite) flushLocked() error {
+	if w.idleEnd {
+		return nil
+	}
 	if w.ended {
 		if w.firstErr != nil {
 			return w.firstErr
@@ -247,6 +277,7 @@ func (w *nbdWrite) flushLocked() error {
 		}
 		return err
 	}
+	w.dirty = false
 	return w.firstErr
 }
 
@@ -263,7 +294,10 @@ func (w *nbdWrite) close(path string) error {
 	}
 	if w.ended || w.s.Err() != nil {
 		w.s.Close()
-		if w.firstErr != nil {
+		switch {
+		case w.idleEnd:
+			return nil
+		case w.firstErr != nil:
 			return w.firstErr
 		}
 		return errSessionEnded

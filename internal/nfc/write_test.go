@@ -336,3 +336,23 @@ func TestWritesInFlight(t *testing.T) {
 		}
 	}
 }
+
+// A key of a disk open for writing goes out as it is, and a host that ends the session over it fails the request
+// (NET-A005).
+func TestDDBSet(t *testing.T) {
+	f := newFakeHost(t)
+	f.endOnSet = "refused"
+	c, h, done := openWrite(t, f)
+	for _, kv := range [][2]string{{"k", strings.Repeat("v", 9000)}, {"my.lines", "one\ntwo"}, {"my.empty", ""}, {"", "v"}} {
+		if err := c.DDBSet(h, kv[0], kv[1]); err != nil || f.set[kv[0]] != kv[1] {
+			t.Fatalf("%q with a value of %d bytes: %v", kv[0], len(kv[1]), err)
+		}
+	}
+	if err := c.DDBSet(h, "refused", "v"); !errors.Is(err, ErrHostEnded) || c.Err() == nil {
+		t.Fatalf("a session ended by the host: %v, session %v", err, c.Err())
+	}
+	c.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}

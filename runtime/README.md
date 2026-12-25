@@ -167,8 +167,14 @@ upgrade of the library.
   block tracking, with VMware's library too; over NBDSSL and NBD it is
   kept. The next backup of that disk that relies on it reads the whole
   disk.
-- **Not written:** `WriteMetadata`, `Shrink` and `Defragment` fail with 6
-  on a disk open for writing (11 on a read-only one).
+- **Metadata.** `WriteMetadata` stores a key in the disk's descriptor over
+  NBDSSL and NBD. Over HotAdd it returns 0 as VMware's library does, but
+  the value is gone once the disk is closed, and the log warns. To store
+  metadata after a HotAdd copy, open the disk again over NBDSSL.
+  Neither library checks the text: a line break in a value can leave a disk
+  that no longer opens.
+- **`Shrink` and `Defragment`** return 0 and change nothing, as VMware's do
+  on a datastore's disk; the log says so.
 - **Tested consumers**: AltaStor Backup & Replication v26.11, restoring backups over NBDSSL and NBD.
 
 VMware's library writes without a switch, also at a snapshot and into a

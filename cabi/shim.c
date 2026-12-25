@@ -188,7 +188,9 @@ static inline void go_runtime(void)
 #define ovx_go_cleanup(...)              OVX_GUARD(ovx_go_cleanup(__VA_ARGS__))
 #define ovx_go_conn_op(...)              OVX_GUARD(ovx_go_conn_op(__VA_ARGS__))
 #define ovx_go_disk_op(...)              OVX_GUARD(ovx_go_disk_op(__VA_ARGS__))
-#define ovx_go_write_denied(...)         OVX_GUARD(ovx_go_write_denied(__VA_ARGS__))
+#define ovx_go_write_metadata(...)       OVX_GUARD(ovx_go_write_metadata(__VA_ARGS__))
+#define ovx_go_shrink(...)               OVX_GUARD(ovx_go_shrink(__VA_ARGS__))
+#define ovx_go_defragment(...)           OVX_GUARD(ovx_go_defragment(__VA_ARGS__))
 #define ovx_go_write(...)                OVX_GUARD(ovx_go_write(__VA_ARGS__))
 #define ovx_go_write_async(...)          OVX_GUARD(ovx_go_write_async(__VA_ARGS__))
 #define ovx_go_flush(...)                OVX_GUARD(ovx_go_flush(__VA_ARGS__))
@@ -795,7 +797,7 @@ OVX_API VixError
 VixDiskLib_WriteMetadata(VixDiskLibHandle diskHandle, const char *key,
                          const char *val)
 {
-   return ovx_go_write_denied((uintptr_t)diskHandle, 2);
+   return ovx_go_write_metadata((uintptr_t)diskHandle, (char *)key, (char *)val);
 }
 
 OVX_API VixError
@@ -819,7 +821,7 @@ VixDiskLib_Shrink(VixDiskLibHandle diskHandle,
                   VixDiskLibProgressFunc progressFunc,
                   void *progressCallbackData)
 {
-   return ovx_go_write_denied((uintptr_t)diskHandle, 2); /* read-only handle (A15) */
+   return ovx_go_shrink((uintptr_t)diskHandle);
 }
 
 OVX_API VixError
@@ -827,7 +829,7 @@ VixDiskLib_Defragment(VixDiskLibHandle diskHandle,
                       VixDiskLibProgressFunc progressFunc,
                       void *progressCallbackData)
 {
-   return ovx_go_write_denied((uintptr_t)diskHandle, 2); /* read-only handle (A15) */
+   return ovx_go_defragment((uintptr_t)diskHandle);
 }
 
 OVX_API VixError

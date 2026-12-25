@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,14 +28,40 @@ import (
 // parents'; and "disksignature", the MBR disk signature in decimal, when
 // the disk's first sector carries the MBR boot signature 55 AA.
 // Built on the first call and kept for the life of the handle (the source
-// does not change while it is open).
+// does not change while it is open), with what WriteMetadata set on the handle.
 // Over NBD and NBDSSL the reference asks the host instead, and so does
 // the library, on every call (hostMetadataKeys, hostMetadata).
 type metadata struct {
 	once sync.Once
+	mu   sync.RWMutex // keys and vals, once built: WriteMetadata changes them
 	keys []string
 	vals map[string]string
 	err  error
+}
+
+// list returns the keys, sorted.
+func (m *metadata) list() []string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return slices.Clone(m.keys)
+}
+
+// get returns the value of key; ok is false when there is no such key.
+func (m *metadata) get(key string) (value string, ok bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	value, ok = m.vals[key]
+	return value, ok
+}
+
+// set adds or changes a key for the life of the handle.
+func (m *metadata) set(key, value string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if i, found := slices.BinarySearch(m.keys, key); !found {
+		m.keys = slices.Insert(m.keys, i, key)
+	}
+	m.vals[key] = value
 }
 
 // buildMetadata walks the chain from top towards its base with read, then
@@ -176,7 +203,7 @@ func MetadataKeys(h uint64) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		keys = m.keys
+		keys = m.list()
 	}
 	var b []byte
 	for _, k := range keys {
@@ -204,7 +231,7 @@ func ReadMetadata(h uint64, key string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		v, ok = m.vals[key]
+		v, ok = m.get(key)
 	}
 	if !ok {
 		return "", vix.New(vix.EDiskKeyNotFound, "ReadMetadata", nil)

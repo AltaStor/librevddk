@@ -50,6 +50,7 @@ type fakeHost struct {
 	esxi67     bool              // behave as ESXi 6.7 (NBD-0005): no SHA-256 in the greeting, NFC version 2
 	version    uint32            // NFC version to answer (0: 9, or 2 with esxi67)
 	endOnPool  bool              // end the session on the resource pool request, as ESXi 7.0 GA does (openvddk/openvddk#1)
+	endOnSet   string            // the host ends the session when this key is set
 	gotFeature bool              // a features message arrived
 
 	authTLS   func(*tls.Config) // adjusts the authentication service's TLS (nil: Go's defaults)
@@ -406,7 +407,12 @@ func (f *fakeHost) session(c net.Conn) error {
 				f.set = map[string]string{}
 			}
 			kl := binary.LittleEndian.Uint32(p[8:])
-			f.set[string(kv[:kl])] = string(kv[kl:])
+			if key := string(kv[:kl]); key == f.endOnSet {
+				c.Write(classic(msgSessionComplete)) // as for a key the host does not take (NET-A005)
+				return nil
+			} else {
+				f.set[key] = string(kv[kl:])
+			}
 			reply(typ, make([]byte, 16), nil)
 		case aioIO:
 			switch binary.LittleEndian.Uint32(p[8:]) {

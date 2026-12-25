@@ -95,14 +95,28 @@ writes with VMware's VDDK 9.1 (see "Writing").
   (11); `WriteAsync` returns `VIX_ASYNC` and reports 11 through its
   callback; a write call in the other I/O mode than the handle's first
   write returns `VIX_E_ASYNC_MIXEDMODE_UNSUPPORTED`, as VMware's library
-  does. On a disk open for writing, `WriteMetadata`, `Shrink` and
-  `Defragment` return `VIX_E_NOT_SUPPORTED` (6).
+  does.
+- **`WriteMetadata`, `Shrink` and `Defragment` on a disk open for writing**
+  return what VMware's library returns (NET-A005, NBD-A008):
+  - Over HotAdd neither library stores what `WriteMetadata` sets: it is gone
+    once the disk is closed. LibreVDDK logs a warning at every such call.
+    Over NBDSSL and NBD both store it.
+  - Neither checks the text. A line break in a value can leave a disk that
+    no longer opens; LibreVDDK logs a warning.
+  - `Shrink` and `Defragment` change nothing on a datastore's disk in either
+    library, and LibreVDDK logs that.
+  - When the host ends the session over a key (an empty or a too long one),
+    `Flush` and `Close` fail if data was written and not flushed, and later
+    writes return 14009. VMware's library returns 0 from `Flush` and `Close`
+    and 1 from the writes.
+  - LibreVDDK's `GetInfo` keeps what `Open` learnt: a changed UUID, adapter
+    type or geometry shows on the next open. This was not compared with
+    VMware's library.
 - **Functions that create or change disks** (`Create`, `CreateChild`,
   `Clone`, `Grow`, `Rename`, `Unlink`, `Attach`, `CheckRepair`,
   `SpaceNeededForClone`, `IsAttachPossible`) fail with an explicit error;
   none of them returns success without doing its work. Reading metadata
-  (`GetMetadataKeys`, `ReadMetadata`) works as in VMware's library;
-  `WriteMetadata` is not provided (above).
+  (`GetMetadataKeys`, `ReadMetadata`) works as in VMware's library.
 - **Three internal functions** that VMware's library exports for its own
   tooling, and that no public document describes, are not exported.
 - **Programs built against VDDK 7.** They run with LibreVDDK through a link

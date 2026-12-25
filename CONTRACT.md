@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.24.1  
+**LibreVDDK Document version:** 26.12.25  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -271,6 +271,12 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
 - LibreVDDK 26.12.24.1 — The Linux kits' archives name their platform, as the
   Windows kits' do: `…-linux-x64.tar.gz`, for the fixed name as well (§127.1,
   §129, D-A014).
+- LibreVDDK 26.12.25 — `WriteMetadata`, `Shrink` and `Defragment` answer as
+  the reference on a disk open for writing (D-A015): the ESXi host sets a
+  descriptor key over NBDSSL and NBD, over HotAdd the value lasts until
+  `Close`, and `Shrink` and `Defragment` answer 0 with nothing to do on a
+  datastore's disk; the exception to the rule on false success; the Go
+  package has `Disk.WriteMetadata` (§2, §11.3, §37, §39, §131).
 
 ---
 
@@ -315,6 +321,8 @@ A requirement marked MUST or SHALL is a release requirement unless an explicit l
 A requirement is not considered satisfied merely because the migration application currently does not exercise it if the project publicly declares the associated API or feature supported.
 
 Unsupported functionality MUST fail explicitly and predictably. It MUST NOT silently return success without performing the requested operation.
+
+Three calls on a disk open for writing return success as the reference does although nothing reaches the disk: `Shrink`, `Defragment`, and `WriteMetadata` over HotAdd (D-A015). Each such call MUST log a warning that says so.
 
 ---
 
@@ -815,7 +823,7 @@ code into the program.
 | `Read`, `Write`, `Flush` | `Disk.ReadAt`, `Disk.WriteAt`, `Disk.Flush` |
 | `GetInfo`, `GetTransportMode` | `Disk.Info`, `Disk.Transport` |
 | `QueryAllocatedBlocks` | `Disk.Allocated` |
-| `GetMetadataKeys`, `ReadMetadata` | `Disk.MetadataKeys`, `Disk.Metadata` |
+| `GetMetadataKeys`, `ReadMetadata`, `WriteMetadata` | `Disk.MetadataKeys`, `Disk.Metadata`, `Disk.WriteMetadata` |
 | `PrepareForAccess`, `EndAccess`, `Cleanup` | the functions of the same names |
 | `GetErrorText` | `Code.Error`, `Code.Name` |
 
@@ -1624,9 +1632,14 @@ new decision and a contract revision.
   read-only connection, and `VIX_E_NOT_SUPPORTED` (6) when no listed
   transport has its switch on; the reason names the switches.
 - **Functions.** `Write`, `WriteAsync` and `Flush` act on a handle open
-  for writing. `WriteMetadata`, `Shrink` and `Defragment` stay unsupported:
-  11 on a read-only handle, as the reference answers (D-0027), and 6 on a
-  handle open for writing.
+  for writing, and so do `WriteMetadata`, `Shrink` and `Defragment`, as the
+  reference answers them (D-A015, NET-A005). On a read-only handle the last
+  three answer 11 (D-0027).
+  - `WriteMetadata` sets a descriptor key over NBDSSL and NBD (§131). Over
+    HotAdd the metadata calls of the handle return the value until `Close`
+    and the descriptor does not get it; every such call logs a warning.
+  - `Shrink` and `Defragment` apply to hosted disks only. They answer 0,
+    change nothing, never call the progress function and log a warning.
 
 For the exception, the definitions this section requires are:
 
@@ -3784,6 +3797,7 @@ revision (§117).
 | D-A012 | 2026-12-23 | QueryAllocatedBlocks never answers from changed block tracking, which can miss data (OpenVDDK issue 14): the ESXi host's map over NFC, else the whole range, over every transport; vCenter's map is no longer asked (supersedes D-0035, amends D-0036) | §35 |
 | D-A013 | 2026-12-24 | Proposed: over NBDSSL and NBD a disk's facts come from its ESXi host, in the disk's NFC session, as the reference asks for them: `GetInfo` from eight descriptor keys at `Open`, `ReadMetadata` and `GetMetadataKeys` from the host at every call, with no copy kept; no file is read through the datastore file service, for reads and for writes; HotAdd unchanged (amends D-0034) | §19, §39, §127.2, §131 |
 | D-A014 | 2026-12-24 | Every kit's archive names its platform: the Linux kits end in `-linux-x64.tar.gz`, as the Windows kits end in `-windows-x64.zip`, with the same top-level directory name; the fixed name is `librevddk-runtime-linux-x64.tar.gz`, with no copy under the old one (amends D-0055 and D-0041) | §127.1, §129 |
+| D-A015 | 2026-12-25 | On a disk open for writing `WriteMetadata`, `Shrink` and `Defragment` answer as the reference: over NBDSSL and NBD the ESXi host sets the descriptor key, with the text sent unchanged; over HotAdd the value lasts until `Close`; `Shrink` and `Defragment` answer 0 with nothing to do on a datastore's disk; a warning is logged for every call that leaves nothing on the disk; the Go package has `Disk.WriteMetadata` (amends D-A001, D-A011 and D-0027) | §2, §11.3, §37, §39, §131 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks (amended by D-A012: the whole range only) | §35, §50, §98, §109, §122 |
@@ -4500,6 +4514,15 @@ HOTADD-A001, NBD-A001, NBD-A002 and NBD-A004.
   random source) is set with the type 10 message, as the reference does. An
   open that writes nothing leaves it unchanged. A failure fails the write
   before any data is sent.
+- **Descriptor keys (D-A015):** `WriteMetadata` sends its key and value
+  unchanged with the type 10 message, after every write accepted before it,
+  and does not change the content ID. The host sets the key in the disk's
+  top file. A line break in either is logged at warning level. The host
+  ends the session for an empty key or value and for one that is too long
+  (NET-A005): the call answers 1, and so does every later metadata call.
+  `Flush` and `Close` then answer 0 when no data was sent since the last
+  successful `Flush`, and otherwise the error, as after a failed write. A
+  refusal that leaves the session working is the call's result only.
 - **Writes:** one request of up to 4 MiB per call, or several in order,
   sent in pieces of at most 64 KiB; the pieces of one request never mix
   with another's. Requests of several calls are in flight together, up to

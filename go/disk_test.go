@@ -20,7 +20,7 @@ type memDisk struct {
 	data     []byte
 	readOnly bool
 	closed   bool
-	calls    []string // "read 2+3", "write 0+1": the sectors the core was asked for
+	calls    []string // "read 2+3", "write 0+1": the sectors the core was asked for; `set "k"="v"`: a metadata key
 }
 
 const memHandle = 7
@@ -44,8 +44,10 @@ func useMemDisk(t *testing.T, sectors uint64) (*Disk, *memDisk) {
 		}
 		return nil
 	}
-	read, write, lookup, query := coreRead, coreWrite, coreLookupDisk, coreQueryAllocated
-	t.Cleanup(func() { coreRead, coreWrite, coreLookupDisk, coreQueryAllocated = read, write, lookup, query })
+	read, write, lookup, query, set := coreRead, coreWrite, coreLookupDisk, coreQueryAllocated, coreWriteMetadata
+	t.Cleanup(func() {
+		coreRead, coreWrite, coreLookupDisk, coreQueryAllocated, coreWriteMetadata = read, write, lookup, query, set
+	})
 	coreRead = func(h, start uint64, p []byte) error {
 		count := uint64(len(p)) / SectorSize
 		m.calls = append(m.calls, fmt.Sprintf("read %d+%d", start, count))
@@ -71,6 +73,16 @@ func useMemDisk(t *testing.T, sectors uint64) (*Disk, *memDisk) {
 	coreQueryAllocated = func(h, start, count, chunk uint64) ([]core.Block, error) {
 		m.calls = append(m.calls, fmt.Sprintf("allocated %d+%d chunk %d", start, count, chunk))
 		return []core.Block{{Offset: start, Length: chunk}, {Offset: start + 2*chunk, Length: chunk}}, nil
+	}
+	coreWriteMetadata = func(h uint64, key, value string) error {
+		m.calls = append(m.calls, fmt.Sprintf("set %q=%q", key, value))
+		if err := check(h, 0, 0); err != nil {
+			return err
+		}
+		if m.readOnly {
+			return vix.New(vix.EFileReadOnly, "", nil)
+		}
+		return nil
 	}
 	return newDisk(memHandle, core.Info{Sectors: sectors}), m
 }
@@ -220,5 +232,42 @@ func TestSplitKeys(t *testing.T) {
 		if got := splitKeys([]byte(c.in)); !slices.Equal(got, c.want) {
 			t.Errorf("%q: %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+// WriteMetadata passes the key and the value on as they are. Only a NUL byte, which C text cannot hold, is refused.
+func TestWriteMetadata(t *testing.T) {
+	d, m := useMemDisk(t, 8)
+	for _, kv := range [][2]string{{"toolsVersion", "12389"}, {"my.note", `say "hi" é`}, {"my.empty", ""}, {"my.lines", "a\nb"}} {
+		if err := d.WriteMetadata(kv[0], kv[1]); err != nil {
+			t.Errorf("%s: %v", kv[0], err)
+		}
+	}
+	want := []string{`set "toolsVersion"="12389"`, `set "my.note"="say \"hi\" é"`, `set "my.empty"=""`, `set "my.lines"="a\nb"`}
+	if !slices.Equal(m.calls, want) {
+		t.Fatalf("core calls %q, want %q", m.calls, want)
+	}
+	for _, kv := range [][2]string{{"my\x00note", "x"}, {"my.note", "x\x00"}} {
+		if err := d.WriteMetadata(kv[0], kv[1]); !errors.Is(err, ErrInvalidArg) {
+			t.Errorf("a NUL byte in %q=%q: %v", kv[0], kv[1], err)
+		}
+	}
+	if len(m.calls) != len(want) {
+		t.Errorf("a NUL byte reached the core: %q", m.calls)
+	}
+	m.readOnly = true
+	if err := d.WriteMetadata("my.note", "x"); !errors.Is(err, ErrFileReadOnly) {
+		t.Errorf("on a read-only disk: %v", err)
+	}
+	m.closed = true
+	if err := d.WriteMetadata("my.note", "x"); !errors.Is(err, ErrInvalidHandle) {
+		t.Errorf("on a closed disk: %v", err)
+	}
+}
+
+// Without a disk in memory the call reaches the library, which does not know the handle.
+func TestWriteMetadataReachesTheLibrary(t *testing.T) {
+	if err := newDisk(memHandle, core.Info{}).WriteMetadata("my.note", "x"); !errors.Is(err, ErrInvalidHandle) {
+		t.Fatalf("an unknown handle: %v", err)
 	}
 }

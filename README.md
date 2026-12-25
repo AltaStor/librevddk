@@ -181,7 +181,9 @@ VixDiskLib_Close(disk);
   unless LVM is not installed there.
   Before a thin disk or a delta is attached for writing, its datastore's free space is checked, as
   ESXi stops the worker VM with a question when a datastore fills under HotAdd.
-- `WriteMetadata`, `Shrink` and `Defragment` fail with 6 on a disk open for writing.
+- `WriteMetadata` stores a key in the disk's descriptor over NBDSSL and NBD. Over HotAdd the value is gone once the disk
+  is closed, as with VMware's library. `Shrink` and `Defragment` return 0 and change nothing, as VMware's do on a
+  datastore's disk.
 
 "Writing" in [runtime/README.md](runtime/README.md) describes writes in full, and
 [runtime/KNOWN-DIFFERENCES.md](runtime/KNOWN-DIFFERENCES.md) lists where VMware's library writes and

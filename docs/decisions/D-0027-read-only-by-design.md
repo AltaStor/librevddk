@@ -41,6 +41,9 @@ D-A003). Outside that exception this decision stands; `WriteMetadata`,
 `Shrink` and `Defragment` stay unsupported and answer 6 on a handle open
 for writing.*
 
+*Amended by D-A015 (2026-12-25): on a handle open for writing the three
+answer as the reference does.*
+
 ## Consequences
 
 - The ledger, the website and KNOWN-DIFFERENCES say the same thing.

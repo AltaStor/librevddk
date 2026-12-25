@@ -15,7 +15,7 @@ import (
 // answers when a write fails (NET-A002). Only the requests of a write open use the handling here; reads keep theirs.
 
 const (
-	aioDDBSet = 10 // descriptor key set, before the first write (NET-A001)
+	aioDDBSet = 10 // descriptor key set (NET-A001, NET-A005)
 
 	openFlagsWrite = 0x1a // VMware's library's flags for a write open (NET-A001)
 
@@ -203,11 +203,9 @@ func (c *Conn) OpenDiskWritable(path string) (uint64, error) {
 }
 
 // DDBSet sets a descriptor key of a disk open for writing (type 10, NET-A001): the key and its value follow the
-// payload, without separators.
+// payload, without separators. Both go out as they are, as the reference sends them: the host sets the key in the
+// disk's top file, and ends the session when the key or the value is empty or both together are too long (NET-A005).
 func (c *Conn) DDBSet(handle uint64, key, value string) error {
-	if key == "" || len(key) > MaxKeyLen || len(value) > maxDDBValue {
-		return fmt.Errorf("nfc: bad key of %d bytes or value of %d bytes", len(key), len(value))
-	}
 	p := make([]byte, ddbPayloadSize)
 	binary.LittleEndian.PutUint64(p[0:], handle)
 	binary.LittleEndian.PutUint32(p[8:], uint32(len(key)))

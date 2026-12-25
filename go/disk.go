@@ -21,12 +21,13 @@ type Disk struct {
 	size int64
 }
 
-// The calls of the core that reads and writes make; the package's tests replace them with a disk in memory.
+// The calls of the core that the disk methods make; the package's tests replace them with a disk in memory.
 var (
 	coreRead           = core.ReadBytes
 	coreWrite          = core.WriteBytes
 	coreLookupDisk     = core.LookupDisk
 	coreQueryAllocated = core.QueryAllocated
+	coreWriteMetadata  = core.WriteMetadata
 )
 
 var (
@@ -216,4 +217,21 @@ func (d *Disk) Metadata(key string) (string, error) {
 		return "", wrap("Metadata", err)
 	}
 	return v, nil
+}
+
+// WriteMetadata adds or changes a key in the metadata of a disk open for writing, as VixDiskLib_WriteMetadata does.
+// Over NBDSSL and NBD the ESXi host stores it in the disk's descriptor at once.
+// Over HotAdd it returns nil as well, but the value is gone once the disk is closed, and the log says so at every call:
+// open the disk again over NBDSSL to store it.
+//
+// The text is sent as it is. Keep line breaks out of it: one in a value can leave a disk that no longer opens.
+// An empty key or value, or more than about 8000 bytes together, makes the host end the session: the call fails with
+// ErrFail and the disk has to be opened again.
+// Call Flush before WriteMetadata, so that no data written before it is lost with the session.
+// A NUL byte, which the C interface cannot take, is refused with ErrInvalidArg.
+func (d *Disk) WriteMetadata(key, value string) error {
+	if strings.Contains(key, "\x00") || strings.Contains(value, "\x00") {
+		return fail("WriteMetadata", ErrInvalidArg, "a NUL byte in the key %q or its value", key)
+	}
+	return wrap("WriteMetadata", coreWriteMetadata(d.h, key, value))
 }

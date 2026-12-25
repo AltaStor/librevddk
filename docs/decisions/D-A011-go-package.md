@@ -60,6 +60,8 @@ interface is an option beside the C library, never a replacement for it (§108).
 8. **Left out.** The legacy `Init`, the parameter blocks and the `Free…` calls (Go memory needs none), local
    (hosted) disks, session-ID credentials, and every call that the C library only answers with
    `VIX_E_NOT_SUPPORTED` or refuses (`Create`, `Clone`, `WriteMetadata`, `Shrink` and the others).
+   *Amended by D-A015 (2026-12-25): the package has `Disk.WriteMetadata`. `Shrink` and `Defragment`, which change nothing
+   on a datastore's disk, stay left out.*
 9. **Version.** The package is at version 0: its interface may change from one release to the next. A release
    `YY.MM.DD` has the Go tag `v0.YY.MDD` on its commit besides its tag `vYY.MM.DD`, the month and day as one number,
    because no number in a Go version may start with a zero: `v0.26.1209` for 26.12.09, `v0.27.105` for 27.01.05.
