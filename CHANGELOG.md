@@ -8,7 +8,7 @@ OpenVDDK's history up to 0.7.5 is in its release notes, the last being
 
 ## Unreleased
 
-Only the build containers change (D-A016, proposed). The library's code is
+Only the build containers change (D-A016). The library's code is
 the one of 26.12.25.
 
 ### Changes

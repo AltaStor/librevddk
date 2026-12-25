@@ -2,7 +2,7 @@
 
 - Date: 2026-12-25
 - Contract: §82
-- Status: proposed (2026-12-25, contract 26.12.25.1).
+- Status: accepted (2026-12-25, contract 26.12.25.1).
 - Origin: pull request 5. Amends D-0002 (the container's engine and what its image pins).
 
 ## Context

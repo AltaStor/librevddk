@@ -3,7 +3,7 @@
 - Date: 2026-10-01
 - Contract: §81, §82
 - Status: accepted (supersedes the EL9 / GLIBC_2.34 floor of revision 0.1).
-  *Amended by D-A016 (2026-12-25, proposed): the container also runs under
+  *Amended by D-A016 (2026-12-25): the container also runs under
   Docker, and the packages that shape the library and the kits are pinned.*
 
 ## Decision
