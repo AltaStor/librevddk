@@ -5,17 +5,33 @@
 #
 # glibc 2.28 (EL8) is the compatibility floor: artifacts built here run on
 # EL8, EL9, EL10, Ubuntu 20.04+ and other glibc >= 2.28 userspaces.
-# Every input is pinned: base image by digest, Go toolchain by SHA-256.
+# Every input is pinned: base image by digest, the packages that shape the
+# library and the kits (compiler, linker, C library headers, tar, gzip) by
+# version, and the Go toolchain by SHA-256. glibc, tar and gzip stay at the
+# versions of the base image, so dnf does not upgrade them. Without these pins
+# dnf installs whatever the mirrors carry on the day the image is built, and a
+# later image builds a different library from the same commit.
 # The resulting image ID and its RPM manifest are recorded by run.sh.
 
 FROM docker.io/library/almalinux@sha256:158fba66c3434c58d07fb48cb6f19e3da84a7d9494cb07774d5d36a746136dce
 
+ARG GCC_VERSION=8.5.0-30.el8_10.alma.1
+ARG BINUTILS_VERSION=2.30-128.el8_10
+ARG GLIBC_VERSION=2.28-251.el8_10.40
+ARG KERNEL_HEADERS_VERSION=4.18.0-553.201.1.el8_10
+ARG TAR_VERSION=1.30-11.el8_10
+ARG GZIP_VERSION=1.9-13.el8_5
 ARG GO_VERSION=1.26.8
 ARG GO_SHA256=d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b
 
 RUN dnf -y install --setopt=install_weak_deps=False \
-        gcc make binutils file findutils diffutils which tar gzip git-core \
-        glibc-devel elfutils \
+        gcc-${GCC_VERSION} cpp-${GCC_VERSION} \
+        libgcc-${GCC_VERSION} libgomp-${GCC_VERSION} \
+        binutils-${BINUTILS_VERSION} \
+        glibc-devel-${GLIBC_VERSION} glibc-headers-${GLIBC_VERSION} \
+        kernel-headers-${KERNEL_HEADERS_VERSION} \
+        tar-${TAR_VERSION} gzip-${GZIP_VERSION} \
+        make file findutils diffutils which git-core elfutils \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
