@@ -10,10 +10,15 @@
 #   tools/container/run.sh --win64 make check-windows
 #   OPENVIX_REF_DIR=/path/to/vmware-vix-disklib-distrib tools/container/run.sh make differential
 #
-# Host requirements: Linux or WSL2 with rootless podman. No host compiler,
-# Go toolchain or glibc is used. The container has no network access; the
-# image itself is built once (network needed only for that step) and reused
-# by content tag, so a Containerfile change produces a new image.
+# Host requirements: Linux or WSL2 with rootless podman, or Docker. No host
+# compiler, Go toolchain or glibc is used. The container has no network
+# access; the image itself is built once (network needed only for that step)
+# and reused by content tag, so a Containerfile change produces a new image.
+#
+# The engine is podman when it is installed, Docker otherwise;
+# OPENVIX_ENGINE=podman or OPENVIX_ENGINE=docker chooses one. Under Docker
+# the container's root is the host's root, so the files the build writes
+# under build/ belong to root.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -29,10 +34,33 @@ if [[ "${1:-}" == --win64 ]]; then
 fi
 tag="$image:$(sha256sum "$containerfile" | cut -c1-12)"
 
-if ! podman image exists "$tag"; then
-  echo "run.sh: building $tag" >&2
-  podman build --pull=missing -t "$tag" -f "$containerfile" "$here" >&2
+engine=${OPENVIX_ENGINE:-}
+if [[ -z "$engine" ]]; then
+  if command -v podman >/dev/null; then
+    engine=podman
+  else
+    engine=docker
+  fi
 fi
+case "$engine" in
+  podman)
+    if ! podman image exists "$tag"; then
+      echo "run.sh: building $tag" >&2
+      podman build --pull=missing -t "$tag" -f "$containerfile" "$here" >&2
+    fi
+    ;;
+  docker)
+    # docker build pulls the base image only when it is missing, as podman's --pull=missing does.
+    if ! docker image inspect "$tag" >/dev/null 2>&1; then
+      echo "run.sh: building $tag" >&2
+      docker build -t "$tag" -f "$containerfile" "$here" >&2
+    fi
+    ;;
+  *)
+    echo "run.sh: OPENVIX_ENGINE must be podman or docker, not '$engine'" >&2
+    exit 2
+    ;;
+esac
 
 # Builds never use the network. OPENVIX_NETWORK=1 is only for fetching Go
 # modules (verified against go.sum / the checksum database) and for building
@@ -51,6 +79,11 @@ args=(
   -e OPENVIX_BUILDER_IMAGE="$tag"
   -w /src
 )
+if [[ "$engine" == docker ]]; then
+  # The source tree belongs to the host user, and the build runs as root: without this git refuses the tree as
+  # another user's, and the build would take its commit for "uncommitted". Rootless podman maps the user to root.
+  args+=(-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src)
+fi
 if [[ -n "${OPENVIX_REF_DIR:-}" ]]; then
   # Reference VDDK: test input only, mounted read-only, never a build input.
   args+=(-v "$OPENVIX_REF_DIR:/ref:ro" -e OPENVIX_REF_DIR=/ref)
@@ -63,4 +96,4 @@ if [[ -t 0 && -t 1 ]]; then
   args+=(-it)
 fi
 
-exec podman run "${args[@]}" "$tag" "$@"
+exec "$engine" run "${args[@]}" "$tag" "$@"

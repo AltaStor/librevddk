@@ -2,7 +2,7 @@
 ## Normative Engineering Contract
 
 **Document version:** 0.43 (2026-11-22)  
-**LibreVDDK Document version:** 26.12.25  
+**LibreVDDK Document version:** 26.12.25.1  
 **Initial compatibility target:** VMware VDDK 8.0.3, build 23950268, Linux x86_64  
 **Reference package:** `VMware-vix-disklib-8.0.3-23950268.x86_64.tar.gz`  
 **Reference for writes:** VMware VDDK 9.1, `VMware-vix-disklib-9.1.0.0.25379531.x86_64.tar.gz` (§49, D-A001)  
@@ -277,6 +277,9 @@ on the same day is `YY.MM.DD.1`, a third `YY.MM.DD.2`, and so on.
   `Close`, and `Shrink` and `Defragment` answer 0 with nothing to do on a
   datastore's disk; the exception to the rule on false success; the Go
   package has `Disk.WriteMetadata` (§2, §11.3, §37, §39, §131).
+- LibreVDDK 26.12.25.1 — The build containers also run under Docker, and the
+  EL8 container pins its compiler, linker, C library headers, tar and gzip by
+  package version (§82, D-A016).
 
 ---
 
@@ -2693,11 +2696,14 @@ Builds SHALL run only inside the pinned build container (D-0002), defined by
 `tools/container/Containerfile.el8`:
 
 - AlmaLinux 8 base image pinned by digest;
+- GCC 8.5, binutils 2.30, the glibc and kernel headers, tar and gzip pinned
+  by package version (D-A016);
 - Go toolchain pinned by version and SHA-256.
 
-The container runs under rootless Podman on Linux or WSL2, with no network
-access during builds. Host toolchains SHALL NOT be used, and Windows hosts
-SHALL NOT build.
+The container runs under rootless Podman or Docker (D-A016) on Linux or WSL2,
+with no network access during builds. The library and the kits are the same
+under both. Host toolchains SHALL NOT be used, and Windows hosts SHALL NOT
+build.
 
 The Windows artifact is cross-built in a second pinned container (D-A007),
 `tools/container/Containerfile.win64`, selected with `run.sh --win64`:
@@ -3798,6 +3804,7 @@ revision (§117).
 | D-A013 | 2026-12-24 | Over NBDSSL and NBD a disk's facts come from its ESXi host, in the disk's NFC session, as the reference asks for them: `GetInfo` from eight descriptor keys at `Open`, `ReadMetadata` and `GetMetadataKeys` from the host at every call, with no copy kept; no file is read through the datastore file service, for reads and for writes; HotAdd unchanged (amends D-0034) | §19, §39, §127.2, §131 |
 | D-A014 | 2026-12-24 | Every kit's archive names its platform: the Linux kits end in `-linux-x64.tar.gz`, as the Windows kits end in `-windows-x64.zip`, with the same top-level directory name; the fixed name is `librevddk-runtime-linux-x64.tar.gz`, with no copy under the old one (amends D-0055 and D-0041) | §127.1, §129 |
 | D-A015 | 2026-12-25 | On a disk open for writing `WriteMetadata`, `Shrink` and `Defragment` answer as the reference: over NBDSSL and NBD the ESXi host sets the descriptor key, with the text sent unchanged; over HotAdd the value lasts until `Close`; `Shrink` and `Defragment` answer 0 with nothing to do on a datastore's disk; a warning is logged for every call that leaves nothing on the disk; the Go package has `Disk.WriteMetadata` (amends D-A001, D-A011 and D-0027) | §2, §11.3, §37, §39, §131 |
+| D-A016 | 2026-12-25 | The build containers run under rootless Podman or Docker, with the same Containerfiles and the same kits; the EL8 container pins GCC, binutils, the glibc and kernel headers, tar and gzip by package version, so an image built later gives the same library (amends D-0002) | §82 |
 | D-0038 | 2026-10-10 | `include/vixDiskLib.h`, a source-compatibility header written by this project and generated from the library's error table: the ABI header plus every `VIX_E_*` code, `VIX_SUCCEEDED`/`VIX_FAILED`, the hardware-version enum and the basic type names | §10, §50 |
 | D-0037 | 2026-10-08 | NBDSSL/NBD development on `main` from 0.7.0; HotAdd acceptance, fixes and its release candidate on branch `release/hotadd` (from `008fd06`) | §118, §122, §128 |
 | D-0036 | 2026-10-08 | QueryAllocatedBlocks over HotAdd asks the host over NFC (vCenter ticket NfcGetVmFiles, the host's backup-NFC address when selected, authd TLS pinned to the ticket's thumbprint, one session per query); vCenter's map, then the whole range, as fallbacks (amended by D-A012: the whole range only) | §35, §50, §98, §109, §122 |
